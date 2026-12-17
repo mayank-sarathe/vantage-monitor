@@ -1,0 +1,6 @@
+/target
+/dist
+/.cargo
+*.deb
+# Local design scratch files
+*_mockup.html

@@ -1,0 +1,283 @@
+<p align="center">
+  <img src="assets/vantage.svg" width="96" alt="Vantage logo">
+</p>
+<h1 align="center">Vantage</h1>
+<p align="center">
+  See and control everything running on your Linux machine, in one native window.
+</p>
+<p align="center">
+  <a href="https://github.com/mayank-sarathe/vantage-monitor/actions/workflows/build.yml"><img src="https://github.com/mayank-sarathe/vantage-monitor/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
+  <img src="https://img.shields.io/badge/GTK-4.14%2B-4a86cf" alt="GTK 4.14+">
+  <img src="https://img.shields.io/badge/platform-Linux-lightgrey" alt="Platform: Linux">
+</p>
+
+![Vantage overview, dark theme](docs/screenshots/overview-dark.png)
+
+## Contents
+
+- [What it is](#what-it-is)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Requirements](#requirements)
+- [Install](#install)
+- [Usage](#usage)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Configuration](#configuration)
+- [How it works](#how-it-works)
+- [Privacy and permissions](#privacy-and-permissions)
+- [Known limitations](#known-limitations)
+- [Uninstall](#uninstall)
+- [Contributing](#contributing)
+- [How this project was built](#how-this-project-was-built)
+- [License](#license)
+
+## What it is
+
+Linux has good tools for each layer of what runs on a developer machine: a system monitor for
+processes, Docker tools for containers, `ss` for ports, `systemctl` for services. None of them
+answers the everyday question in one place: **what is running right now, which project does it
+belong to, what is it costing me, and how do I stop it?**
+
+Vantage joins those layers. It groups dev servers, containers and open ports by the project
+folder they belong to, shows CPU and memory for each, and lets you start and stop them.
+
+It is a native GTK4 / libadwaita app written in Rust. No Electron, no web view, no background
+daemon, no root.
+
+## Features
+
+**Overview**
+- CPU, memory, running workloads and open ports at a glance
+- Combined CPU and memory chart (5 minutes, 1 hour, 6 hours)
+- Resource panel: CPU, memory, swap, disk and per-core load
+- Top apps by memory or CPU
+- Everything running, grouped by project
+
+**Projects**
+- Finds your project folders and what can be run in them (`package.json` scripts and Docker Compose files)
+- **Run** and **Stop** buttons that follow the real state
+- Open the folder, open `localhost:PORT` in the browser, view the log, copy the command
+
+**Containers**
+- Docker containers grouped by Compose project
+- Start, stop, restart, with CPU and memory per container
+
+**Ports**
+- Every listening TCP port, the process that owns it, and its project
+- Flags ports that are reachable from other devices, not just this machine
+
+**Services**
+- Running systemd services with their real memory use (page cache excluded)
+- Stop or disable through the system's own password prompt (polkit)
+
+**History and Suspects**
+- CPU and memory history for up to 24 hours
+- "Suspects": dev servers and containers that have run for 30 minutes or more at under 1% average CPU, so forgotten ones are easy to spot
+
+**General**
+- Light and dark themes with their own palette
+- Responsive: works from a 620 px window to full screen
+- Sort any column, fold groups, search the current page, "Running only" filter
+- Normal stop and force stop
+
+## Screenshots
+
+| Overview (light) | Projects |
+|---|---|
+| ![Overview, light theme](docs/screenshots/overview-light.png) | ![Projects](docs/screenshots/projects-dark.png) |
+
+| Services | History |
+|---|---|
+| ![Services](docs/screenshots/services-light.png) | ![History](docs/screenshots/history-dark.png) |
+
+## Requirements
+
+- Linux with **GTK 4.14 or newer** and **libadwaita 1.5 or newer**. That means:
+  - Ubuntu 24.04 or newer, and distributions based on it (Zorin OS 18, Linux Mint 22, Pop!_OS 24.04)
+  - Debian 13 (trixie) or newer
+- systemd and cgroup v2 (the default on all of the above)
+- Optional: Docker, for the Containers page. Your user must be in the `docker` group.
+
+Debian 12 and Ubuntu 22.04 ship an older libadwaita and are not supported.
+
+## Install
+
+### Option 1: the .deb package (recommended)
+
+Download the package from the [latest release](https://github.com/mayank-sarathe/vantage-monitor/releases/latest), then install it:
+
+```bash
+wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.1.0/vantage_0.1.0_amd64.deb
+```
+
+```bash
+sudo apt install ./vantage_0.1.0_amd64.deb
+```
+
+Open **Vantage** from your app grid, or run `vantage` in a terminal.
+
+The package is built for 64-bit Intel/AMD (amd64). On other architectures, build from source.
+
+### Option 2: build from source
+
+**Ubuntu 24.04, Zorin OS 18, Linux Mint 22, Pop!_OS 24.04**
+
+```bash
+sudo apt update
+```
+
+```bash
+sudo apt install -y git build-essential pkg-config libgtk-4-dev libadwaita-1-dev rustc-1.85 cargo-1.85
+```
+
+**Debian 13 (trixie) or newer**
+
+```bash
+sudo apt update
+```
+
+```bash
+sudo apt install -y git build-essential pkg-config libgtk-4-dev libadwaita-1-dev rustc cargo
+```
+
+**Then, on any of them**
+
+```bash
+git clone https://github.com/mayank-sarathe/vantage-monitor.git
+```
+
+```bash
+cd vantage-monitor
+```
+
+```bash
+make
+```
+
+Install for all users:
+
+```bash
+sudo make install
+```
+
+Or install for your user only, without sudo:
+
+```bash
+make install PREFIX=$HOME/.local
+```
+
+You can also build your own package with `make deb`; it lands in `dist/`.
+
+More detail, including Rust via rustup and troubleshooting, is in [docs/INSTALL.md](docs/INSTALL.md).
+
+## Usage
+
+Open Vantage and pick a page from the sidebar. The full guide is in [docs/USAGE.md](docs/USAGE.md).
+
+- **Stop** asks before it does anything. **Force stop** is in the same dialog for things that will not quit.
+- The **⋮** button on a row has the extra actions: open in browser, open folder, show log, copy.
+- Click a column title to sort; click the arrow on a group to fold it.
+
+Command line:
+
+```text
+vantage                     open the window
+vantage --text              print one snapshot in the terminal and exit
+vantage --projects          list the projects found and how each would be run
+vantage --theme dark        use a theme for this run (light, dark or system)
+vantage --page ports        open on a specific page
+```
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+1 … Ctrl+7 | Switch page |
+| Ctrl+F | Search the current page |
+| Ctrl+R or F5 | Refresh now |
+| Ctrl+Q | Quit |
+
+## Configuration
+
+| What | Where |
+|---|---|
+| Projects folder | The first of `~/Development/projects`, `~/Projects`, `~/projects`, `~/Code`, `~/code`, `~/dev`, `~/src`, `~/workspace` that exists |
+| Set your own projects folder | Put the path in `~/.config/vantage/projects_dir`, or set `VANTAGE_PROJECTS` |
+| Theme | Menu → Appearance. Saved in `~/.config/vantage/theme` |
+| History | `~/.local/state/vantage/history.csv` (last 24 hours) |
+| Logs of things you start | `~/.local/state/vantage/logs/` |
+
+Example:
+
+```bash
+mkdir -p ~/.config/vantage && echo "~/work" > ~/.config/vantage/projects_dir
+```
+
+## How it works
+
+Vantage reads what the kernel already publishes and does not install anything that runs in the background.
+
+| Data | Source |
+|---|---|
+| Processes, CPU, memory, uptime | `/proc` |
+| Listening ports and their owners | `/proc/net/tcp`, `/proc/net/tcp6`, `/proc/<pid>/fd` |
+| Service and container resource use | cgroup v2 under `/sys/fs/cgroup` |
+| Containers | Docker Engine API over `/var/run/docker.sock` |
+| Services | `systemctl` |
+
+It refreshes every 3 seconds while the window is visible and does nothing when it is hidden.
+The design is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Privacy and permissions
+
+- **No network use.** Vantage makes no outbound connections and collects no telemetry.
+- **No root.** It runs as your user. It can stop your own processes and, through the `docker` group, your containers.
+- **System services** are stopped through `pkexec`, so the password prompt is your system's own and Vantage never sees the password.
+- **Nothing is stopped without a confirmation dialog.**
+
+See [SECURITY.md](SECURITY.md) for how to report a problem.
+
+## Known limitations
+
+This is an early release (0.1.0). Being straightforward about its state:
+
+- It has been tested on **one machine** (Zorin OS 18.2, GNOME 46, Wayland). The other listed systems meet the library requirements but are untested.
+- Start, stop and restart of **Docker containers**, and stopping **system services**, have had little real-world testing.
+- Project detection understands Node (`package.json`) and Docker Compose only. Python, Go, Rust and others are not detected yet.
+- Ports owned by other users show without a process name, because that needs root.
+- History is only recorded while Vantage is open.
+- Kubernetes is not supported.
+- English only.
+
+Bug reports are welcome: [open an issue](https://github.com/mayank-sarathe/vantage-monitor/issues).
+
+## Uninstall
+
+If you installed the package:
+
+```bash
+sudo apt remove vantage
+```
+
+If you used `make install`, run the matching `make uninstall` (with the same `PREFIX`).
+
+To also remove your settings and history:
+
+```bash
+rm -rf ~/.config/vantage ~/.local/state/vantage
+```
+
+## Contributing
+
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## How this project was built
+
+Vantage was designed and directed by its maintainer and written with the help of an AI coding
+assistant (Claude Code). Treat it like any young project: read the code before trusting it with
+anything important, and report what you find.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).

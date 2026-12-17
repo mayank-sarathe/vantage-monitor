@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.vantage.Vantage</id>
+  <name>Vantage</name>
+  <summary>See and control what is running on this computer</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <description>
+    <p>Vantage shows everything running on your Linux machine in one window: your projects and dev servers, Docker containers, listening ports and system services, with CPU and memory for each. You can start and stop them from the same place.</p>
+  </description>
+  <launchable type="desktop-id">org.vantage.Vantage.desktop</launchable>
+  <url type="homepage">https://github.com/mayank-sarathe/vantage-monitor</url>
+  <url type="bugtracker">https://github.com/mayank-sarathe/vantage-monitor/issues</url>
+  <provides><binary>vantage</binary></provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-18"/>
+  </releases>
+</component>

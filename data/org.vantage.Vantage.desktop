@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Vantage
+GenericName=System Monitor
+Comment=See and control what is running on this computer
+Exec=vantage
+Icon=org.vantage.Vantage
+Categories=System;Monitor;GTK;
+Keywords=monitor;docker;ports;processes;services;projects;containers;
+StartupWMClass=org.vantage.Vantage
+StartupNotify=true
+Terminal=false
