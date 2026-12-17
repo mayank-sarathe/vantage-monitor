@@ -19,14 +19,48 @@ dpkg -s libgtk-4-1 libadwaita-1-0 | grep -E '^(Package|Version)'
 
 Only Zorin OS 18.2 has been tested so far. Please report results on other systems.
 
-## From the .deb package
+## From the apt repository (recommended)
 
 ```bash
-wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.1.0/vantage_0.1.0_amd64.deb
+curl -fsSL https://mayank-sarathe.github.io/vantage-monitor/vantage-archive-keyring.gpg | sudo tee /usr/share/keyrings/vantage-archive-keyring.gpg > /dev/null
 ```
 
 ```bash
-sudo apt install ./vantage_0.1.0_amd64.deb
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/vantage-archive-keyring.gpg] https://mayank-sarathe.github.io/vantage-monitor stable main" | sudo tee /etc/apt/sources.list.d/vantage.list
+```
+
+```bash
+sudo apt update
+```
+
+```bash
+sudo apt install vantage
+```
+
+What each step does:
+
+1. Downloads the repository's public signing key into `/usr/share/keyrings/`. apt uses it to
+   check that package lists really come from this project.
+2. Adds one line to `/etc/apt/sources.list.d/`. `signed-by=` limits that key to this repository
+   only, so it cannot vouch for packages from anywhere else.
+3. Refreshes apt's package lists.
+4. Installs Vantage and the libraries it needs.
+
+Check the key before trusting it. The fingerprint should be
+`8586 0325 F05C F837 A8F1  E1B7 D7BE 5B9D 92C5 36B5`:
+
+```bash
+gpg --show-keys /usr/share/keyrings/vantage-archive-keyring.gpg
+```
+
+## From the .deb package
+
+```bash
+wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.1.1/vantage_0.1.1_amd64.deb
+```
+
+```bash
+sudo apt install ./vantage_0.1.1_amd64.deb
 ```
 
 `apt` installs the libraries it depends on. The package puts:

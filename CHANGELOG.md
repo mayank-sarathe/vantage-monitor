@@ -3,12 +3,13 @@
 All notable changes to Vantage are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-18
 
 ### Fixed
 - Processes are now attributed to a project when the projects directory is not literally named `projects` (for example `~/Code`).
 
 ### Added
+- A signed apt repository, so `sudo apt install vantage` and updates through apt work.
 - Documentation: roadmap, packaging, internals and FAQ.
 
 ## [0.1.0] - 2026-12-18

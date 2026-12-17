@@ -1,12 +1,12 @@
 # Frequently asked questions
 
-### Why can't I just run `sudo apt install vantage`?
+### Can I install it with `sudo apt install vantage`?
 
-Because apt only installs from repositories your system already trusts, and Vantage is not in
-one yet. Downloading the `.deb` and running `sudo apt install ./vantage_0.1.0_amd64.deb` is a
-real apt installation with dependency handling and clean removal; what is missing is automatic
-updates. A signed apt repository is planned. The full explanation is in
-[PACKAGING.md](PACKAGING.md#why-there-is-no-sudo-apt-install-vantage-yet).
+Yes, after adding Vantage's apt repository once. The three setup commands are in
+[INSTALL.md](INSTALL.md#from-the-apt-repository-recommended). It cannot work with no setup at
+all, because apt only installs from repositories your system has been told to trust, and Vantage
+is not in the official Debian or Ubuntu archives. See
+[PACKAGING.md](PACKAGING.md#how-sudo-apt-install-vantage-works).
 
 ### GitHub says "No packages published". Is something missing?
 

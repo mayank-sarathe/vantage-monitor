@@ -17,7 +17,7 @@ registry for npm, Maven, NuGet, RubyGems and container images. It does not host 
 so there is nothing to publish there. For a desktop application, **Releases** is the right
 place, and that is where the package lives.
 
-## Why there is no `sudo apt install vantage` yet
+## How `sudo apt install vantage` works
 
 `apt` can only install what is listed in a repository your system is configured to trust. There
 are three ways a program gets there:
@@ -25,42 +25,73 @@ are three ways a program gets there:
 | Route | What it takes | Result for the user |
 |---|---|---|
 | **Debian / Ubuntu official archives** | A Debian maintainer sponsors the package, it passes policy review, then waits for a distribution release. Months to years. | `sudo apt install vantage` with no setup |
-| **A project-run apt repository** | The project hosts a signed repository (for example on GitHub Pages) and users add it once. | One-time setup, then `sudo apt install vantage` and automatic updates |
+| **A project-run apt repository** | The project hosts a signed repository and users add it once. | One-time setup, then `sudo apt install vantage` and automatic updates |
 | **A Launchpad PPA** (Ubuntu only) | A Launchpad account and a source package build. | `sudo add-apt-repository ppa:…`, then `sudo apt install vantage` |
 
-Vantage 0.1.0 uses none of these yet, so you download the `.deb` and hand it to apt directly:
+Vantage uses the second route since 0.1.1. The repository is served from this project's GitHub
+Pages at `https://mayank-sarathe.github.io/vantage-monitor`. Setup commands are in
+[INSTALL.md](INSTALL.md#from-the-apt-repository-recommended). The official archives are a later
+goal, once the project is stable enough to be worth a maintainer's time.
+
+### Repository layout
+
+The `gh-pages` branch holds a standard Debian repository:
+
+| Path | Purpose |
+|---|---|
+| `pool/main/v/vantage/*.deb` | The packages, every published version |
+| `dists/stable/main/binary-amd64/Packages(.gz)` | Index of packages with sizes and checksums |
+| `dists/stable/Release` | Checksums of the index files |
+| `dists/stable/InRelease`, `Release.gpg` | The same, signed |
+| `vantage-archive-keyring.gpg` / `.asc` | The public signing key |
+
+The chain of trust is: your keyring verifies `InRelease`; `InRelease` lists the checksum of
+`Packages`; `Packages` lists the checksum of each `.deb`. Changing any file breaks the chain and
+apt refuses it.
+
+### Signing key
+
+- Type: ed25519, signing only. Fingerprint `8586 0325 F05C F837 A8F1  E1B7 D7BE 5B9D 92C5 36B5`.
+- It is used for this repository and nothing else.
+- The private half lives only on the maintainer's machine. It is never committed.
+- It expires in December 2029. Before then it will be extended and the published public key
+  updated; users re-run the key download step.
+
+### Updating the repository
+
+[`scripts/build-apt-repo.sh`](../scripts/build-apt-repo.sh) regenerates everything from the
+packages in `dist/`, keeping older versions already in the pool:
 
 ```bash
-sudo apt install ./vantage_0.1.0_amd64.deb
+git worktree add ../vantage-pages gh-pages
 ```
 
-This is still a real apt install: apt resolves and installs the dependencies, records the
-package, and `sudo apt remove vantage` removes it cleanly. What it does not give you is
-**automatic updates**, because apt has no repository to check.
+```bash
+./scripts/build-apt-repo.sh ../vantage-pages
+```
 
-A project-run, signed apt repository is planned for 0.2 (see [ROADMAP.md](ROADMAP.md)). The
-official archives are a later goal, once the project is stable enough to be worth a maintainer's time.
+Then commit and push inside `../vantage-pages`.
 
 ## Verifying a download
 
 ```bash
-wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.1.0/SHA256SUMS
+wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.1.1/SHA256SUMS
 ```
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
 
-It should print `vantage_0.1.0_amd64.deb: OK`.
+It should print `vantage_0.1.1_amd64.deb: OK`.
 
 Inspect a package before installing it:
 
 ```bash
-dpkg-deb --info vantage_0.1.0_amd64.deb
+dpkg-deb --info vantage_0.1.1_amd64.deb
 ```
 
 ```bash
-dpkg-deb --contents vantage_0.1.0_amd64.deb
+dpkg-deb --contents vantage_0.1.1_amd64.deb
 ```
 
 ## What the package contains
@@ -107,6 +138,7 @@ Adding one is part of the path to those routes.
 3. `make deb`, then generate the checksum: `cd dist && sha256sum *.deb > SHA256SUMS`.
 4. Commit, tag `v<version>`, push.
 5. `gh release create v<version> dist/*.deb dist/SHA256SUMS`.
+6. Update the apt repository (see above) so `apt upgrade` picks up the new version.
 
 CI (`.github/workflows/build.yml`) builds the binary and the package on a clean Ubuntu 24.04
 runner for every push, which is what keeps the build instructions honest.
@@ -115,7 +147,7 @@ runner for every push, which is what keeps the build instructions honest.
 
 | Format | Status | Notes |
 |---|---|---|
-| `.deb` | Available | Debian and Ubuntu families |
+| `.deb` and apt repository | Available | Debian and Ubuntu families, amd64 |
 | Flatpak | Not planned for now | The sandbox hides the host's `/proc`, cgroups and Docker socket, which are exactly what Vantage reads. It would need broad host permissions that defeat the point. |
 | Snap | Not planned | Same confinement problem; would need classic confinement. |
 | `.rpm` (Fedora, openSUSE) | Wanted | The code should work; nobody has tested or packaged it yet. |

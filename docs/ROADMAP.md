@@ -5,6 +5,10 @@ proven anywhere else. This page says what has to happen before it can honestly b
 
 Nothing here is a promise or a date. Items move as people report what matters to them.
 
+## Done
+
+- **0.1.1:** a signed apt repository, so `sudo apt install vantage` and normal updates work.
+
 ## 0.2: make it trustworthy
 
 The goal is that a stranger can install it and rely on what it shows.
@@ -13,8 +17,6 @@ The goal is that a stranger can install it and rely on what it shows.
   JSON, `systemctl` output) using recorded sample files.
 - **Read the real clock tick and page size** from the system instead of assuming 100 Hz and 4 KB
   (see [INTERNALS.md](INTERNALS.md#known-assumptions)).
-- **An apt repository**, so `sudo apt install vantage` and normal updates work
-  (see [PACKAGING.md](PACKAGING.md#why-there-is-no-sudo-apt-install-vantage-yet)).
 - **arm64 package** built in CI alongside amd64.
 - **Settings window**: projects folder, refresh interval, suspect thresholds, default theme.
 - **Verified on more systems**: Ubuntu 24.04, Debian 13, Linux Mint 22, Pop!_OS 24.04.

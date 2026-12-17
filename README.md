@@ -105,28 +105,50 @@ Debian 12 and Ubuntu 22.04 ship an older libadwaita and are not supported.
 
 ## Install
 
-### Option 1: the .deb package (recommended)
+### Option 1: the apt repository (recommended)
 
-Download the package from the [latest release](https://github.com/mayank-sarathe/vantage-monitor/releases/latest), then install it:
+Add Vantage's signed repository once, and it installs and updates like any other package.
 
 ```bash
-wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.1.0/vantage_0.1.0_amd64.deb
+curl -fsSL https://mayank-sarathe.github.io/vantage-monitor/vantage-archive-keyring.gpg | sudo tee /usr/share/keyrings/vantage-archive-keyring.gpg > /dev/null
 ```
 
 ```bash
-sudo apt install ./vantage_0.1.0_amd64.deb
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/vantage-archive-keyring.gpg] https://mayank-sarathe.github.io/vantage-monitor stable main" | sudo tee /etc/apt/sources.list.d/vantage.list
 ```
 
-Open **Vantage** from your app grid, or run `vantage` in a terminal.
+```bash
+sudo apt update
+```
 
-The package is built for 64-bit Intel/AMD (amd64). On other architectures, build from source.
+```bash
+sudo apt install vantage
+```
 
-> **Why not `sudo apt install vantage`?** apt only installs from repositories your system
-> already trusts, and Vantage is not in one yet. Installing the downloaded file with apt still
-> handles dependencies and clean removal; it just does not update automatically. A signed apt
-> repository is planned. Details: [docs/PACKAGING.md](docs/PACKAGING.md).
+Open **Vantage** from your app grid, or run `vantage` in a terminal. Updates arrive with your
+normal `sudo apt upgrade`.
 
-### Option 2: build from source
+The first command installs the key that proves packages come from this project. The second tells
+apt where the repository is and that only that key may sign it. Key fingerprint:
+`8586 0325 F05C F837 A8F1  E1B7 D7BE 5B9D 92C5 36B5`.
+
+The repository carries 64-bit Intel/AMD (amd64) packages. On other architectures, build from source.
+
+### Option 2: download the .deb
+
+If you prefer not to add a repository, download the package from the
+[latest release](https://github.com/mayank-sarathe/vantage-monitor/releases/latest) and install it.
+You will not get automatic updates this way.
+
+```bash
+wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.1.1/vantage_0.1.1_amd64.deb
+```
+
+```bash
+sudo apt install ./vantage_0.1.1_amd64.deb
+```
+
+### Option 3: build from source
 
 **Ubuntu 24.04, Zorin OS 18, Linux Mint 22, Pop!_OS 24.04**
 
@@ -265,7 +287,7 @@ Bug reports are welcome: [open an issue](https://github.com/mayank-sarathe/vanta
 
 | Version | Focus |
 |---|---|
-| 0.2 | Automated tests, an apt repository, an arm64 package, a settings window |
+| 0.2 | Automated tests, an arm64 package, a settings window, testing on more distributions |
 | 0.3 | More project types (Python, Go, Rust), Podman, user services, UDP ports |
 | 0.4 | Detail panel, disk and network I/O, live logs, notifications |
 | 0.5 | Translations, accessibility, optional background mode |
@@ -290,6 +312,12 @@ If you installed the package:
 
 ```bash
 sudo apt remove vantage
+```
+
+If you added the apt repository, remove it too:
+
+```bash
+sudo rm /etc/apt/sources.list.d/vantage.list /usr/share/keyrings/vantage-archive-keyring.gpg
 ```
 
 If you used `make install`, run the matching `make uninstall` (with the same `PREFIX`).

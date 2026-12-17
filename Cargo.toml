@@ -1,6 +1,6 @@
 [package]
 name = "vantage"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "See what is running on your Linux desktop, grouped by project"
 license = "GPL-3.0-or-later"
