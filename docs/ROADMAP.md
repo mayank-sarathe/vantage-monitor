@@ -1,6 +1,6 @@
 # Roadmap
 
-Vantage 0.1.0 is an early release: it works on the machine it was built on and has not yet been
+Vantage 0.1 is an early release: it works on the machine it was built on and has not yet been
 proven anywhere else. This page says what has to happen before it can honestly be called 1.0.
 
 Nothing here is a promise or a date. Items move as people report what matters to them.

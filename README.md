@@ -269,7 +269,7 @@ See [SECURITY.md](SECURITY.md) for how to report a problem.
 
 ## Known limitations
 
-This is an early release (0.1.0). Being straightforward about its state:
+This is an early 0.1 release. Being straightforward about its state:
 
 - It has been tested on **one machine** (Zorin OS 18.2, GNOME 46, Wayland). The other listed systems meet the library requirements but are untested.
 - Start, stop and restart of **Docker containers**, and stopping **system services**, have had little real-world testing.
@@ -283,7 +283,7 @@ Bug reports are welcome: [open an issue](https://github.com/mayank-sarathe/vanta
 
 ## Roadmap
 
-0.1.0 is an early release. The plan towards 1.0, in short:
+The 0.1 releases are early. The plan towards 1.0, in short:
 
 | Version | Focus |
 |---|---|
