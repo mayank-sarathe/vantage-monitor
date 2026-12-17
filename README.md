@@ -27,6 +27,8 @@
 - [How it works](#how-it-works)
 - [Privacy and permissions](#privacy-and-permissions)
 - [Known limitations](#known-limitations)
+- [Roadmap](#roadmap)
+- [Documentation](#documentation)
 - [Uninstall](#uninstall)
 - [Contributing](#contributing)
 - [How this project was built](#how-this-project-was-built)
@@ -118,6 +120,11 @@ sudo apt install ./vantage_0.1.0_amd64.deb
 Open **Vantage** from your app grid, or run `vantage` in a terminal.
 
 The package is built for 64-bit Intel/AMD (amd64). On other architectures, build from source.
+
+> **Why not `sudo apt install vantage`?** apt only installs from repositories your system
+> already trusts, and Vantage is not in one yet. Installing the downloaded file with apt still
+> handles dependencies and clean removal; it just does not update automatically. A signed apt
+> repository is planned. Details: [docs/PACKAGING.md](docs/PACKAGING.md).
 
 ### Option 2: build from source
 
@@ -251,6 +258,31 @@ This is an early release (0.1.0). Being straightforward about its state:
 - English only.
 
 Bug reports are welcome: [open an issue](https://github.com/mayank-sarathe/vantage-monitor/issues).
+
+## Roadmap
+
+0.1.0 is an early release. The plan towards 1.0, in short:
+
+| Version | Focus |
+|---|---|
+| 0.2 | Automated tests, an apt repository, an arm64 package, a settings window |
+| 0.3 | More project types (Python, Go, Rust), Podman, user services, UDP ports |
+| 0.4 | Detail panel, disk and network I/O, live logs, notifications |
+| 0.5 | Translations, accessibility, optional background mode |
+
+The full list, and what 1.0 has to mean, is in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/INSTALL.md](docs/INSTALL.md) | Supported systems, every install method, troubleshooting |
+| [docs/USAGE.md](docs/USAGE.md) | Each page, table controls, command line, environment variables |
+| [docs/FAQ.md](docs/FAQ.md) | Common questions |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Source layout, data flow, design decisions |
+| [docs/INTERNALS.md](docs/INTERNALS.md) | Where every number comes from and how it is calculated |
+| [docs/PACKAGING.md](docs/PACKAGING.md) | How it is distributed, the `.deb`, releasing |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Plan towards 1.0 |
 
 ## Uninstall
 

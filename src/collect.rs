@@ -244,6 +244,14 @@ fn read_uptime() -> f64 {
 /// 2. the nearest ancestor with a `.git` folder,
 /// 3. the nearest ancestor with a project file such as package.json or Cargo.toml.
 pub fn find_project(cwd: &Path) -> Option<Project> {
+    // The configured projects directory comes first, whatever it is called.
+    let root = crate::projects::projects_root();
+    if let Ok(rest) = cwd.strip_prefix(&root) {
+        if let Some(first) = rest.components().next() {
+            let name = first.as_os_str().to_string_lossy().into_owned();
+            return Some((name.clone(), root.join(name)));
+        }
+    }
     let comps: Vec<_> = cwd.components().collect();
     for (i, c) in comps.iter().enumerate() {
         let n = c.as_os_str().to_string_lossy();
