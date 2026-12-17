@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vantage apt repository</title>
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 760px; margin: 48px auto; padding: 0 20px; color: #1c2330; }
+  h1 { font-size: 28px; margin-bottom: 4px; }
+  pre { background: #f1f3f7; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 14px; }
+  code { font-family: ui-monospace, monospace; }
+  .dim { color: #5b6472; }
+  @media (prefers-color-scheme: dark) { body { background: #0f1421; color: #e7ecf5; } pre { background: #1b2233; } .dim { color: #9aa4b5; } a { color: #7fb2ff; } }
+</style>
+</head>
+<body>
+<h1>Vantage apt repository</h1>
+<p class="dim">Packages for <a href="https://github.com/mayank-sarathe/vantage-monitor">Vantage</a>, for Ubuntu 24.04+, Debian 13+ and distributions based on them (amd64).</p>
+
+<h2>Install</h2>
+<p>1. Add the repository's signing key:</p>
+<pre><code>curl -fsSL https://mayank-sarathe.github.io/vantage-monitor/vantage-archive-keyring.gpg | sudo tee /usr/share/keyrings/vantage-archive-keyring.gpg &gt; /dev/null</code></pre>
+<p>2. Add the repository:</p>
+<pre><code>echo "deb [arch=amd64 signed-by=/usr/share/keyrings/vantage-archive-keyring.gpg] https://mayank-sarathe.github.io/vantage-monitor stable main" | sudo tee /etc/apt/sources.list.d/vantage.list</code></pre>
+<p>3. Install:</p>
+<pre><code>sudo apt update
+sudo apt install vantage</code></pre>
+<p>Updates then arrive with your normal <code>sudo apt upgrade</code>.</p>
+
+<h2>Signing key</h2>
+<p>Fingerprint:</p>
+<pre><code>8586 0325 F05C F837 A8F1  E1B7 D7BE 5B9D 92C5 36B5</code></pre>
+<p class="dim">The key is used only to sign this repository. An ASCII-armoured copy is at <a href="vantage-archive-keyring.asc">vantage-archive-keyring.asc</a>.</p>
+
+<h2>Remove</h2>
+<pre><code>sudo apt remove vantage
+sudo rm /etc/apt/sources.list.d/vantage.list /usr/share/keyrings/vantage-archive-keyring.gpg</code></pre>
+</body>
+</html>
