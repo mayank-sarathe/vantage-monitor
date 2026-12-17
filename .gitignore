@@ -4,3 +4,7 @@
 *.deb
 # Local design scratch files
 *_mockup.html
+# Private backup material (signing key etc.). Never commit.
+/private/
+*.private.asc
+*.rev
