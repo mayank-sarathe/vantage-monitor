@@ -275,7 +275,7 @@ pub fn card(title: &str, stats_l: &gtk::Label, area: &gtk::DrawingArea) -> gtk::
         .build();
     inner.append(&head);
     inner.append(area);
-    let c = gtk::Box::builder().css_classes(["vigil-card"]).build();
+    let c = gtk::Box::builder().css_classes(["vt-card"]).build();
     c.append(&inner);
     c
 }

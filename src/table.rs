@@ -141,7 +141,7 @@ fn heat(text: &str) -> Option<&'static str> {
 fn cell_classes(numeric: bool, text: &str) -> Vec<&'static str> {
     let mut c = Vec::new();
     if numeric {
-        c.push("vigil-num");
+        c.push("vt-num");
         if let Some(h) = heat(text) {
             c.push(h);
         }
@@ -172,7 +172,7 @@ fn row_sig(r: &Row) -> String {
 }
 
 fn head_label(text: &str, width: i32, numeric: bool) -> gtk::Label {
-    let l = gtk::Label::builder().label(text).xalign(if numeric { 1.0 } else { 0.0 }).css_classes(["vigil-head"]).build();
+    let l = gtk::Label::builder().label(text).xalign(if numeric { 1.0 } else { 0.0 }).css_classes(["vt-head"]).build();
     if width > 0 {
         l.set_width_request(width);
     }
@@ -181,10 +181,10 @@ fn head_label(text: &str, width: i32, numeric: bool) -> gtk::Label {
 
 fn make_btn(b: &Btn) -> gtk::Button {
     let btn = gtk::Button::builder().label(&b.label).valign(gtk::Align::Center).build();
-    btn.add_css_class("vigil-btn");
+    btn.add_css_class("vt-btn");
     match b.kind {
-        BtnKind::Danger => btn.add_css_class("vigil-danger"),
-        BtnKind::Suggested => btn.add_css_class("vigil-go"),
+        BtnKind::Danger => btn.add_css_class("vt-danger"),
+        BtnKind::Suggested => btn.add_css_class("vt-go"),
         BtnKind::Normal => {}
     }
     let cb = b.cb.clone();
@@ -401,7 +401,7 @@ impl Table {
                         }
                         if let (Some(b), Some((t, cls))) = (&live.badge, badge) {
                             b.set_text(t);
-                            b.set_css_classes(&["vigil-pill", cls]);
+                            b.set_css_classes(&["vt-pill", cls]);
                         }
                     }
                 }
@@ -420,7 +420,7 @@ impl Table {
         let chips = self.layout.level >= 1;
 
         if rows.iter().any(|r| matches!(r, Row::Item { .. })) {
-            let head = gtk::Box::builder().spacing(GAP).css_classes(["vigil-thead"]).build();
+            let head = gtk::Box::builder().spacing(GAP).css_classes(["vt-thead"]).build();
             let h0 = self.head_button(self.first, NAME_COL, 0, false);
             h0.set_hexpand(true);
             if chips {
@@ -463,7 +463,7 @@ impl Table {
                         .margin_start(32)
                         .margin_end(32)
                         .build();
-                    b.append(&gtk::Image::builder().icon_name(*icon).pixel_size(56).css_classes(["vigil-empty-icon"]).build());
+                    b.append(&gtk::Image::builder().icon_name(*icon).pixel_size(56).css_classes(["vt-empty-icon"]).build());
                     b.append(&gtk::Label::builder().label(title).css_classes(["title-2"]).margin_top(8).build());
                     b.append(
                         &gtk::Label::builder()
@@ -478,7 +478,7 @@ impl Table {
                 }
                 Row::Group { key, title, icon, buttons, .. } => {
                     let c = new_card();
-                    let head = gtk::Box::builder().spacing(8).css_classes(["vigil-gh"]).build();
+                    let head = gtk::Box::builder().spacing(8).css_classes(["vt-gh"]).build();
                     let folded = self.collapsed.borrow().contains(key);
                     let fold = gtk::Button::builder()
                         .icon_name(if folded { "pan-end-symbolic" } else { "pan-down-symbolic" })
@@ -506,10 +506,10 @@ impl Table {
                             .xalign(0.0)
                             .hexpand(true)
                             .ellipsize(pango::EllipsizeMode::End)
-                            .css_classes(["vigil-gtitle"])
+                            .css_classes(["vt-gtitle"])
                             .build(),
                     );
-                    let summary = gtk::Label::builder().css_classes(["dim-label", "vigil-num", "caption"]).build();
+                    let summary = gtk::Label::builder().css_classes(["dim-label", "vt-num", "caption"]).build();
                     head.append(&summary);
                     for b in buttons {
                         head.append(&make_btn(b));
@@ -525,18 +525,18 @@ impl Table {
                         self.root.append(&c);
                         c
                     });
-                    let line = gtk::Box::builder().spacing(GAP).css_classes(["vigil-row"]).build();
+                    let line = gtk::Box::builder().spacing(GAP).css_classes(["vt-row"]).build();
 
                     let name_l = gtk::Label::builder()
                         .label(name)
                         .xalign(0.0)
                         .ellipsize(pango::EllipsizeMode::End)
-                        .css_classes(["vigil-name"])
+                        .css_classes(["vt-name"])
                         .build();
                     let top = gtk::Box::builder().spacing(8).build();
                     top.append(&name_l);
                     let badge_l = badge.as_ref().map(|(t, cls)| {
-                        let b = gtk::Label::builder().label(t).valign(gtk::Align::Center).css_classes(["vigil-pill", cls]).build();
+                        let b = gtk::Label::builder().label(t).valign(gtk::Align::Center).css_classes(["vt-pill", cls]).build();
                         top.append(&b);
                         b
                     });

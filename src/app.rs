@@ -23,33 +23,33 @@ const CSS: &str = "
 @define-color vt_blue #4C9BF5;
 @define-color vt_teal #2DD4BF;
 .vt-content { background-image: linear-gradient(to bottom, alpha(@vt_blue, 0.07), alpha(@vt_blue, 0) 260px); }
-.vigil-brand { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
+.vt-brand { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
 .vt-section { font-size: 10.5px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; opacity: 0.45; margin: 14px 20px 4px 20px; }
-.vigil-nav { background: none; }
-.vigil-nav row { border-radius: 10px; margin: 1px 10px; padding: 3px 6px; transition: background 120ms ease; }
-.vigil-nav row:selected { background: alpha(@vt_blue, 0.20); color: @window_fg_color; }
-.vigil-nav row:selected label { font-weight: 700; }
-.vigil-nav row:selected image { color: @vt_blue; }
-.vt-wide .vigil-nav row { padding: 6px 8px; margin: 2px 12px; }
-.vt-wide .vigil-nav row label { font-size: 15px; }
-.vt-wide .vigil-brand { font-size: 21px; }
+.vt-nav { background: none; }
+.vt-nav row { border-radius: 10px; margin: 1px 10px; padding: 3px 6px; transition: background 120ms ease; }
+.vt-nav row:selected { background: alpha(@vt_blue, 0.20); color: @window_fg_color; }
+.vt-nav row:selected label { font-weight: 700; }
+.vt-nav row:selected image { color: @vt_blue; }
+.vt-wide .vt-nav row { padding: 6px 8px; margin: 2px 12px; }
+.vt-wide .vt-nav row label { font-size: 15px; }
+.vt-wide .vt-brand { font-size: 21px; }
 .vt-wide .vt-section { margin: 18px 24px 6px 24px; }
-.vigil-badge { font-size: 11px; font-weight: 700; padding: 0 7px; min-width: 8px; border-radius: 999px; background: alpha(currentColor, 0.12); font-feature-settings: 'tnum'; }
-.vigil-badge.warn { background: alpha(@warning_color, 0.22); color: @warning_color; }
-.vigil-live { color: @success_color; font-size: 9px; }
+.vt-badge { font-size: 11px; font-weight: 700; padding: 0 7px; min-width: 8px; border-radius: 999px; background: alpha(currentColor, 0.12); font-feature-settings: 'tnum'; }
+.vt-badge.warn { background: alpha(@warning_color, 0.22); color: @warning_color; }
+.vt-live { color: @success_color; font-size: 9px; }
 .vt-syscard { background: alpha(currentColor, 0.05); border: 1px solid alpha(currentColor, 0.07); border-radius: 14px; padding: 12px 14px; margin: 10px 12px 12px 12px; }
-.vt-syscard progressbar trough, .vigil-top progressbar trough { min-height: 5px; border-radius: 3px; background: alpha(currentColor, 0.10); }
-.vt-syscard progressbar progress, .vigil-top progressbar progress { min-height: 5px; border-radius: 3px; background-image: linear-gradient(to right, @vt_blue, @vt_teal); }
-.vigil-card { background: alpha(currentColor, 0.045); border: 1px solid alpha(currentColor, 0.07); border-radius: 16px; box-shadow: 0 1px 3px alpha(black, 0.18); }
-.vigil-group { background: alpha(currentColor, 0.035); border: 1px solid alpha(currentColor, 0.08); border-radius: 16px; margin-top: 12px; box-shadow: 0 1px 3px alpha(black, 0.16); }
-.vigil-gh { background: alpha(currentColor, 0.04); border-top: 1px solid alpha(currentColor, 0.06); padding: 7px 14px; min-height: 24px; }
-.vigil-gtitle { font-weight: 700; font-size: 14px; }
-.vigil-thead { padding: 2px 15px 8px 15px; }
-.vigil-head { font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; opacity: 0.5; padding: 8px 0 0 0; }
-.vigil-row { padding: 10px 14px; border-top: 1px solid alpha(currentColor, 0.06); min-height: 36px; transition: background 120ms ease; }
-.vigil-row:hover { background: alpha(currentColor, 0.05); }
-.vigil-name { font-weight: 600; }
-.vigil-num { font-feature-settings: 'tnum'; }
+.vt-syscard progressbar trough, .vt-top progressbar trough { min-height: 5px; border-radius: 3px; background: alpha(currentColor, 0.10); }
+.vt-syscard progressbar progress, .vt-top progressbar progress { min-height: 5px; border-radius: 3px; background-image: linear-gradient(to right, @vt_blue, @vt_teal); }
+.vt-card { background: alpha(currentColor, 0.045); border: 1px solid alpha(currentColor, 0.07); border-radius: 16px; box-shadow: 0 1px 3px alpha(black, 0.18); }
+.vt-group { background: alpha(currentColor, 0.035); border: 1px solid alpha(currentColor, 0.08); border-radius: 16px; margin-top: 12px; box-shadow: 0 1px 3px alpha(black, 0.16); }
+.vt-gh { background: alpha(currentColor, 0.04); border-top: 1px solid alpha(currentColor, 0.06); padding: 7px 14px; min-height: 24px; }
+.vt-gtitle { font-weight: 700; font-size: 14px; }
+.vt-thead { padding: 2px 15px 8px 15px; }
+.vt-head { font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; opacity: 0.5; padding: 8px 0 0 0; }
+.vt-row { padding: 10px 14px; border-top: 1px solid alpha(currentColor, 0.06); min-height: 36px; transition: background 120ms ease; }
+.vt-row:hover { background: alpha(currentColor, 0.05); }
+.vt-name { font-weight: 600; }
+.vt-num { font-feature-settings: 'tnum'; }
 .vt-chip { border-radius: 9px; }
 .chip-blue { background: alpha(#4C9BF5, 0.18); color: #6FB1FA; }
 .chip-teal { background: alpha(#2DD4BF, 0.16); color: #45DBC8; }
@@ -57,20 +57,20 @@ const CSS: &str = "
 .chip-amber { background: alpha(#F5B041, 0.17); color: #F7BE62; }
 .chip-green { background: alpha(#4ADE80, 0.16); color: #66E394; }
 .chip-grey { background: alpha(currentColor, 0.09); opacity: 0.85; }
-.vigil-btn { padding: 4px 15px; min-height: 0; font-size: 12px; font-weight: 700; border-radius: 999px; }
-.vigil-danger { color: @destructive_color; background: alpha(@destructive_color, 0.13); }
-.vigil-danger:hover { background: alpha(@destructive_color, 0.26); }
-.vigil-go { color: #0B1220; background-image: linear-gradient(to right, @vt_blue, @vt_teal); }
-.vigil-go:hover { filter: brightness(1.1); }
-.vigil-pill { font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.vt-btn { padding: 4px 15px; min-height: 0; font-size: 12px; font-weight: 700; border-radius: 999px; }
+.vt-danger { color: @destructive_color; background: alpha(@destructive_color, 0.13); }
+.vt-danger:hover { background: alpha(@destructive_color, 0.26); }
+.vt-go { color: #0B1220; background-image: linear-gradient(to right, @vt_blue, @vt_teal); }
+.vt-go:hover { filter: brightness(1.1); }
+.vt-pill { font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
 .pill-ok { background: alpha(@success_color, 0.18); color: @success_color; }
 .pill-idle { background: alpha(@warning_color, 0.18); color: @warning_color; }
 .pill-off { background: alpha(currentColor, 0.10); opacity: 0.7; }
-.vigil-suspect { background: alpha(@warning_color, 0.13); color: @warning_color; border-radius: 14px; padding: 8px 8px 8px 14px; }
-.vigil-mlabel { font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; opacity: 0.55; }
-.vigil-mvalue { font-size: 30px; font-weight: 800; font-feature-settings: 'tnum'; }
-.vigil-title { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
-.vigil-empty-icon { opacity: 0.35; }
+.vt-suspect { background: alpha(@warning_color, 0.13); color: @warning_color; border-radius: 14px; padding: 8px 8px 8px 14px; }
+.vt-mlabel { font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; opacity: 0.55; }
+.vt-mvalue { font-size: 30px; font-weight: 800; font-feature-settings: 'tnum'; }
+.vt-title { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
+.vt-empty-icon { opacity: 0.35; }
 .vt-hbtn { padding: 0; min-height: 0; background: none; border: none; box-shadow: none; border-radius: 4px; }
 .vt-hbtn:hover label { opacity: 0.9; }
 .vt-sorted { opacity: 1; color: @vt_blue; }
@@ -101,16 +101,16 @@ switch > slider { background: #FFFFFF; border: none; box-shadow: 0 1px 2px alpha
 .vt-more { min-width: 28px; min-height: 28px; padding: 0; opacity: 0.65; }
 .vt-more:hover { opacity: 1; }
 .vt-mi { padding: 6px 12px; font-weight: 400; border-radius: 8px; }
-.vt-light .vigil-card, .vt-light .vigil-group { background: #FFFFFF; border-color: alpha(black, 0.07); box-shadow: 0 1px 2px alpha(black, 0.05), 0 6px 18px alpha(black, 0.04); }
-.vt-light .vigil-gh { background: alpha(black, 0.022); }
+.vt-light .vt-card, .vt-light .vt-group { background: #FFFFFF; border-color: alpha(black, 0.07); box-shadow: 0 1px 2px alpha(black, 0.05), 0 6px 18px alpha(black, 0.04); }
+.vt-light .vt-gh { background: alpha(black, 0.022); }
 .vt-light .vt-syscard { background: #FFFFFF; border-color: alpha(black, 0.07); }
 .vt-light .chip-blue { color: #2563EB; }
 .vt-light .chip-teal { color: #0F8F80; }
 .vt-light .chip-violet { color: #6D4FE0; }
 .vt-light .chip-amber { color: #B45309; }
 .vt-light .chip-green { color: #15803D; }
-.vt-light .vigil-go { color: #FFFFFF; }
-.vt-light .vigil-nav row:selected { background: alpha(@vt_blue, 0.14); }
+.vt-light .vt-go { color: #FFFFFF; }
+.vt-light .vt-nav row:selected { background: alpha(@vt_blue, 0.14); }
 ";
 
 /// Vantage's own colours, so it looks the same on any desktop theme.
@@ -315,8 +315,8 @@ fn icon_main(cols: &[String]) -> (&'static str, &'static str) {
 
 /// A metric card: small label, big value, and a slot underneath for a sparkline or caption.
 fn metric(title: &str, icon: &str, chip: &str, extra: &impl IsA<gtk::Widget>) -> (gtk::Box, gtk::Label) {
-    let v = gtk::Label::builder().xalign(0.0).label("-").ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["vigil-mvalue"]).build();
-    let t = gtk::Label::builder().xalign(0.0).label(title).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["vigil-mlabel"]).build();
+    let v = gtk::Label::builder().xalign(0.0).label("-").ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["vt-mvalue"]).build();
+    let t = gtk::Label::builder().xalign(0.0).label(title).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["vt-mlabel"]).build();
     let top = gtk::Box::builder().spacing(10).build();
     top.append(&gtk::Image::builder().icon_name(icon).pixel_size(15).width_request(32).height_request(32).css_classes(["vt-chip", chip]).build());
     top.append(&t);
@@ -333,7 +333,7 @@ fn metric(title: &str, icon: &str, chip: &str, extra: &impl IsA<gtk::Widget>) ->
     v.set_margin_top(6);
     inner.append(&v);
     inner.append(extra);
-    let card = gtk::Box::builder().hexpand(true).css_classes(["vigil-card"]).build();
+    let card = gtk::Box::builder().hexpand(true).css_classes(["vt-card"]).build();
     card.append(&inner);
     (card, v)
 }
@@ -377,7 +377,7 @@ fn place_dash(grid: &gtk::Grid, items: &[gtk::Box], level: u8) {
 
 /// Wraps a table (and an optional header) in one card.
 fn card_of(header: Option<&gtk::Box>, table: &gtk::Box) -> gtk::Box {
-    let c = gtk::Box::builder().orientation(gtk::Orientation::Vertical).overflow(gtk::Overflow::Hidden).css_classes(["vigil-group"]).build();
+    let c = gtk::Box::builder().orientation(gtk::Orientation::Vertical).overflow(gtk::Overflow::Hidden).css_classes(["vt-group"]).build();
     if let Some(h) = header {
         c.append(h);
     }
@@ -417,7 +417,7 @@ fn draw_cores(a: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: f64, s:
 
 fn page_head(title: &str, sub: &str) -> gtk::Box {
     let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).margin_bottom(16).build();
-    b.append(&gtk::Label::builder().label(title).xalign(0.0).css_classes(["vigil-title"]).build());
+    b.append(&gtk::Label::builder().label(title).xalign(0.0).css_classes(["vt-title"]).build());
     b.append(&gtk::Label::builder().label(sub).xalign(0.0).wrap(true).css_classes(["dim-label"]).build());
     b
 }
@@ -491,7 +491,7 @@ fn build_ui(app: &adw::Application) {
         let sub = gtk::Label::builder()
             .xalign(0.0)
             .ellipsize(gtk::pango::EllipsizeMode::End)
-            .css_classes(["caption", "dim-label", "vigil-num"])
+            .css_classes(["caption", "dim-label", "vt-num"])
             .build();
         let (card, value) = metric(title, icon, chip, &sub);
         mini.push(sub);
@@ -506,8 +506,8 @@ fn build_ui(app: &adw::Application) {
     place_cards(&cards_grid, &cards, false);
 
     let banner_label = gtk::Label::builder().xalign(0.0).hexpand(true).wrap(true).build();
-    let banner_btn = gtk::Button::builder().label("Review").css_classes(["vigil-btn"]).valign(gtk::Align::Center).build();
-    let banner = gtk::Box::builder().spacing(10).margin_top(14).css_classes(["vigil-suspect"]).visible(false).build();
+    let banner_btn = gtk::Button::builder().label("Review").css_classes(["vt-btn"]).valign(gtk::Align::Center).build();
+    let banner = gtk::Box::builder().spacing(10).margin_top(14).css_classes(["vt-suspect"]).visible(false).build();
     banner.append(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
     banner.append(&banner_label);
     banner.append(&banner_btn);
@@ -554,7 +554,7 @@ fn build_ui(app: &adw::Application) {
     pad(&chart_inner);
     chart_inner.append(&chart_head);
     chart_inner.append(&chart);
-    let chart_card = gtk::Box::builder().hexpand(true).css_classes(["vigil-card"]).build();
+    let chart_card = gtk::Box::builder().hexpand(true).css_classes(["vt-card"]).build();
     chart_card.append(&chart_inner);
 
     // Resources panel: one labelled bar per resource, then the cores.
@@ -563,7 +563,7 @@ fn build_ui(app: &adw::Application) {
     res_inner.append(&gtk::Label::builder().label("Resources").xalign(0.0).margin_bottom(6).css_classes(["title-4"]).build());
     let mut res = Vec::new();
     for name in ["CPU", "Memory", "Swap", "Disk"] {
-        let value = gtk::Label::builder().xalign(1.0).css_classes(["caption", "vigil-num", "vt-mini"]).build();
+        let value = gtk::Label::builder().xalign(1.0).css_classes(["caption", "vt-num", "vt-mini"]).build();
         let line = gtk::Box::builder().spacing(6).margin_top(4).build();
         line.append(&gtk::Label::builder().label(name).xalign(0.0).hexpand(true).css_classes(["caption", "dim-label"]).build());
         line.append(&value);
@@ -578,17 +578,17 @@ fn build_ui(app: &adw::Application) {
         let s = sys.clone();
         cores_area.set_draw_func(move |a, cr, w, h| draw_cores(a, cr, w as f64, h as f64, &s.borrow()));
     }
-    let detail = || gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["caption", "dim-label", "vigil-num"]).build();
+    let detail = || gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["caption", "dim-label", "vt-num"]).build();
     let (cpu_detail, mem_legend) = (detail(), detail());
     res_inner.append(&gtk::Label::builder().label("CPU cores").xalign(0.0).margin_top(8).css_classes(["caption", "dim-label"]).build());
     res_inner.append(&cores_area);
     res_inner.append(&cpu_detail);
     res_inner.append(&mem_legend);
-    let res_card = gtk::Box::builder().css_classes(["vigil-card"]).build();
+    let res_card = gtk::Box::builder().css_classes(["vt-card"]).build();
     res_card.append(&res_inner);
 
     // Top apps panel.
-    let top_inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(10).hexpand(true).css_classes(["vigil-top"]).build();
+    let top_inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(10).hexpand(true).css_classes(["vt-top"]).build();
     pad(&top_inner);
     let top_mode = Rc::new(Cell::new(0u8));
     let top_title = gtk::Label::builder().label("Top apps").xalign(0.0).hexpand(true).css_classes(["title-4"]).build();
@@ -603,9 +603,9 @@ fn build_ui(app: &adw::Application) {
     top_inner.append(&top_head);
     let mut top = Vec::new();
     for i in 0..6 {
-        let rank = gtk::Label::builder().label((i + 1).to_string()).width_chars(1).css_classes(["dim-label", "caption", "vigil-num"]).build();
-        let name = gtk::Label::builder().xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["vigil-name"]).build();
-        let val = gtk::Label::builder().xalign(1.0).css_classes(["vigil-num", "dim-label"]).build();
+        let rank = gtk::Label::builder().label((i + 1).to_string()).width_chars(1).css_classes(["dim-label", "caption", "vt-num"]).build();
+        let name = gtk::Label::builder().xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["vt-name"]).build();
+        let val = gtk::Label::builder().xalign(1.0).css_classes(["vt-num", "dim-label"]).build();
         let line = gtk::Box::builder().spacing(8).build();
         line.append(&rank);
         line.append(&name);
@@ -617,7 +617,7 @@ fn build_ui(app: &adw::Application) {
         top_inner.append(&row);
         top.push((name, val, bar));
     }
-    let top_card = gtk::Box::builder().valign(gtk::Align::Start).css_classes(["vigil-card"]).build();
+    let top_card = gtk::Box::builder().valign(gtk::Align::Start).css_classes(["vt-card"]).build();
     top_card.append(&top_inner);
 
     // The running table, in one card with its own header.
@@ -707,7 +707,7 @@ fn build_ui(app: &adw::Application) {
                 let subl = gtk::Label::builder()
                     .xalign(0.0)
                     .ellipsize(gtk::pango::EllipsizeMode::End)
-                    .css_classes(["caption", "dim-label", "vigil-num"])
+                    .css_classes(["caption", "dim-label", "vt-num"])
                     .build();
                 let (card, value) = metric(t, icon, chip, &subl);
                 cards.push(card);
@@ -741,7 +741,7 @@ fn build_ui(app: &adw::Application) {
 
     // Sidebar: brand on top, pages in sections with live counts, a system card at the bottom.
     let sidebar = gtk::ListBox::builder()
-        .css_classes(["navigation-sidebar", "vigil-nav"])
+        .css_classes(["navigation-sidebar", "vt-nav"])
         .selection_mode(gtk::SelectionMode::Single)
         .margin_top(4)
         .build();
@@ -760,7 +760,7 @@ fn build_ui(app: &adw::Application) {
         row.append(&gtk::Image::from_icon_name(icon));
         row.append(&gtk::Label::builder().label(title).xalign(0.0).hexpand(true).build());
         if matches!(name, "projects" | "containers" | "ports" | "suspects") {
-            let b = gtk::Label::builder().valign(gtk::Align::Center).visible(false).css_classes(["vigil-badge"]).build();
+            let b = gtk::Label::builder().valign(gtk::Align::Center).visible(false).css_classes(["vt-badge"]).build();
             if name == "suspects" {
                 b.add_css_class("warn");
             }
@@ -773,7 +773,7 @@ fn build_ui(app: &adw::Application) {
 
     let brand = gtk::Box::builder().spacing(10).margin_start(8).build();
     brand.append(&logo(28));
-    brand.append(&gtk::Label::builder().label("Vantage").css_classes(["vigil-brand"]).build());
+    brand.append(&gtk::Label::builder().label("Vantage").css_classes(["vt-brand"]).build());
     let side_header = adw::HeaderBar::builder().show_title(false).build();
     side_header.pack_start(&brand);
 
@@ -792,7 +792,7 @@ fn build_ui(app: &adw::Application) {
             .css_classes(["heading"])
             .build(),
     );
-    host_line.append(&gtk::Label::builder().label("●").tooltip_text("Live").css_classes(["vigil-live"]).build());
+    host_line.append(&gtk::Label::builder().label("●").tooltip_text("Live").css_classes(["vt-live"]).build());
     footer.append(&host_line);
     let status = gtk::Label::builder()
         .xalign(0.0)
@@ -803,7 +803,7 @@ fn build_ui(app: &adw::Application) {
     footer.append(&status);
     let os = sys::os_name();
     let meter = |title: &str| {
-        let value = gtk::Label::builder().xalign(1.0).css_classes(["caption", "vigil-num"]).build();
+        let value = gtk::Label::builder().xalign(1.0).css_classes(["caption", "vt-num"]).build();
         let line = gtk::Box::builder().spacing(6).margin_top(2).build();
         line.append(&gtk::Label::builder().label(title).xalign(0.0).hexpand(true).css_classes(["caption", "dim-label"]).build());
         line.append(&value);
