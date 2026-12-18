@@ -15,7 +15,7 @@
 </head>
 <body>
 <h1>Vantage apt repository</h1>
-<p class="dim">Packages for <a href="https://github.com/mayank-sarathe/vantage-monitor">Vantage</a>, for Ubuntu 24.04+, Debian 13+ and distributions based on them (amd64).</p>
+<p class="dim">Packages for <a href="https://github.com/mayank-sarathe/vantage-monitor">Vantage</a>, for Ubuntu 22.04+, Debian 12+ and distributions based on them (amd64).</p>
 
 <h2>Install</h2>
 <p>1. Add the repository's signing key:</p>
@@ -29,8 +29,11 @@ sudo apt install vantage</code></pre>
 
 <h2>Signing key</h2>
 <p>Fingerprint:</p>
-<pre><code>8586 0325 F05C F837 A8F1  E1B7 D7BE 5B9D 92C5 36B5</code></pre>
+<pre><code>46D6 252B 1D3A AB16 5A1D  37BF 2ED9 722A C277 1F19</code></pre>
 <p class="dim">The key is used only to sign this repository. An ASCII-armoured copy is at <a href="vantage-archive-keyring.asc">vantage-archive-keyring.asc</a>.</p>
+
+<h2>Key replaced on 18 December 2026</h2>
+<p>The first signing key (fingerprint ending <code>92C5 36B5</code>) was published by mistake and has been revoked. If you added this repository before that date, run step 1 again to get the new key. Until you do, <code>apt update</code> shows a signature error for this repository, which is the safe behaviour. Details are in the project's <a href="https://github.com/mayank-sarathe/vantage-monitor/blob/main/SECURITY.md">security notice</a>. The revoked key is kept at <a href="revoked-key-8586-36B5.asc">revoked-key-8586-36B5.asc</a> for reference.</p>
 
 <h2>Remove</h2>
 <pre><code>sudo apt remove vantage
