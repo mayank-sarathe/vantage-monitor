@@ -51,8 +51,10 @@ apt refuses it.
 
 ### Signing key
 
-- Type: ed25519, signing only. Fingerprint `8586 0325 F05C F837 A8F1  E1B7 D7BE 5B9D 92C5 36B5`.
+- Type: ed25519, signing only. Fingerprint `46D6 252B 1D3A AB16 5A1D  37BF 2ED9 722A C277 1F19`.
 - It is used for this repository and nothing else.
+- It is the second key. The first was revoked on 2026-12-18 after being published by mistake;
+  see [SECURITY.md](../SECURITY.md#2026-12-18-apt-repository-signing-key-replaced).
 - The private half lives only on the maintainer's machine. It is never committed.
 - It expires in December 2029. Before then it will be extended and the published public key
   updated; users re-run the key download step.

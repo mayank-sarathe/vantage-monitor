@@ -14,6 +14,11 @@ All notable changes to Vantage are listed here. The format follows
   `scripts/test-distro.sh` installs and exercises it on a clean image.
 - `docs/COMPATIBILITY.md`.
 
+### Security
+- The apt repository signing key was replaced after the first key was committed to the public
+  repository by mistake. Users who added the repository earlier must download the new key.
+  See [SECURITY.md](SECURITY.md#2026-12-18-apt-repository-signing-key-replaced).
+
 ### Changed
 - Dialogs, the sidebar and responsive layout switching no longer rely on libadwaita 1.4+ widgets
   (see `src/compat.rs`).

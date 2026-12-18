@@ -45,7 +45,7 @@ What each step does:
 4. Installs Vantage and the libraries it needs.
 
 Check the key before trusting it. The fingerprint should be
-`8586 0325 F05C F837 A8F1  E1B7 D7BE 5B9D 92C5 36B5`:
+`46D6 252B 1D3A AB16 5A1D  37BF 2ED9 722A C277 1F19`:
 
 ```bash
 gpg --show-keys /usr/share/keyrings/vantage-archive-keyring.gpg

@@ -2,10 +2,11 @@
 # Builds (or updates) a signed apt repository from the packages in dist/.
 #   scripts/build-apt-repo.sh <output-dir>
 # Existing packages already in <output-dir>/pool are kept, so older versions stay installable.
-# The signing key is chosen with VANTAGE_SIGNING_KEY (default: "Vantage apt repository").
+# The signing key is chosen with VANTAGE_SIGNING_KEY (default: the current repository key,
+# by fingerprint).
 set -eu
 OUT=${1:?usage: build-apt-repo.sh <output-dir>}
-KEY=${VANTAGE_SIGNING_KEY:-Vantage apt repository}
+KEY=${VANTAGE_SIGNING_KEY:-46D6252B1D3AAB165A1D37BF2ED9722AC2771F19}
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 
 mkdir -p "$OUT/pool/main/v/vantage"
