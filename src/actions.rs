@@ -1,6 +1,7 @@
 //! Everything that changes something on the system. Each action asks first, and runs
 //! off the UI thread. Failures from worker threads come back through `errors`.
 
+use crate::compat::{self, Tone};
 use crate::docker;
 use crate::projects::{self, Spec};
 use adw::prelude::*;
@@ -61,18 +62,18 @@ pub fn stop_targets(ctx: &Rc<Ctx>, name: &str, targets: Vec<Target>) {
         (0, 1) => "Docker stops the container. Its data volumes are kept.".to_string(),
         (p, c) => format!("This stops {p} process(es) and {c} container(s). Docker data volumes are kept."),
     };
-    let d = adw::AlertDialog::new(Some(&format!("Stop {name}?")), Some(&format!("{body}\n\nForce stop ends it at once, without letting it clean up. Use it only when a normal stop doesn't work.")));
-    d.add_responses(&[("cancel", "Cancel"), ("force", "Force stop"), ("ok", "Stop")]);
-    d.set_response_appearance("ok", adw::ResponseAppearance::Destructive);
-    d.set_default_response(Some("cancel"));
-    d.set_close_response("cancel");
     let c2 = ctx.clone();
-    d.connect_response(None, move |_, r| match r {
-        "ok" => do_stop(&c2, &targets, false),
-        "force" => do_stop(&c2, &targets, true),
-        _ => {}
-    });
-    d.present(Some(&ctx.window));
+    compat::ask(
+        &ctx.window,
+        &format!("Stop {name}?"),
+        &format!("{body}\n\nForce stop ends it at once, without letting it clean up. Use it only when a normal stop doesn't work."),
+        &[("cancel", "Cancel", Tone::Plain), ("force", "Force stop", Tone::Plain), ("ok", "Stop", Tone::Danger)],
+        move |r| match r {
+            "ok" => do_stop(&c2, &targets, false),
+            "force" => do_stop(&c2, &targets, true),
+            _ => {}
+        },
+    );
 }
 
 pub fn restart_container(ctx: &Rc<Ctx>, id: &str, name: &str) {
@@ -137,36 +138,32 @@ pub fn run_specs(ctx: &Rc<Ctx>, project: &str, specs: Vec<Spec>) {
 
 /// Stops a system service through polkit, so you see the system's own password prompt.
 pub fn service_dialog(ctx: &Rc<Ctx>, unit: &str) {
-    let d = adw::AlertDialog::new(
-        Some(&format!("Stop {unit}?")),
-        Some("This is a system service. Your system will ask for your password. Stop only what you recognise."),
-    );
-    d.add_responses(&[("cancel", "Cancel"), ("stop", "Stop now"), ("disable", "Stop and don't start at boot")]);
-    d.set_response_appearance("stop", adw::ResponseAppearance::Destructive);
-    d.set_response_appearance("disable", adw::ResponseAppearance::Destructive);
-    d.set_default_response(Some("cancel"));
-    d.set_close_response("cancel");
     let c2 = ctx.clone();
     let unit = unit.to_string();
-    d.connect_response(None, move |_, r| {
-        let args: Vec<&str> = match r {
-            "stop" => vec!["systemctl", "stop"],
-            "disable" => vec!["systemctl", "disable", "--now"],
-            _ => return,
-        };
-        let args: Vec<String> = args.into_iter().map(String::from).chain([unit.clone()]).collect();
-        let errs = c2.errors.clone();
-        let u = unit.clone();
-        thread::spawn(move || {
-            let ok = Command::new("pkexec").args(&args).status().map(|s| s.success()).unwrap_or(false);
-            if !ok {
-                errs.lock().unwrap().push(format!("{u} was not changed (cancelled or not allowed)."));
-            }
-        });
-        c2.toast("Waiting for your system password…");
-        poke_soon(&c2);
-    });
-    d.present(Some(&ctx.window));
+    compat::ask(
+        &ctx.window,
+        &format!("Stop {unit}?"),
+        "This is a system service. Your system will ask for your password. Stop only what you recognise.",
+        &[("cancel", "Cancel", Tone::Plain), ("stop", "Stop now", Tone::Danger), ("disable", "Stop and don't start at boot", Tone::Danger)],
+        move |r| {
+            let args: Vec<&str> = match r {
+                "stop" => vec!["systemctl", "stop"],
+                "disable" => vec!["systemctl", "disable", "--now"],
+                _ => return,
+            };
+            let args: Vec<String> = args.into_iter().map(String::from).chain([unit.clone()]).collect();
+            let errs = c2.errors.clone();
+            let u = unit.clone();
+            thread::spawn(move || {
+                let ok = Command::new("pkexec").args(&args).status().map(|s| s.success()).unwrap_or(false);
+                if !ok {
+                    errs.lock().unwrap().push(format!("{u} was not changed (cancelled or not allowed)."));
+                }
+            });
+            c2.toast("Waiting for your system password…");
+            poke_soon(&c2);
+        },
+    );
 }
 
 fn stat_after_paren(pid: u32) -> Option<Vec<String>> {
@@ -255,9 +252,5 @@ pub fn show_log(ctx: &Rc<Ctx>, title: &str, path: std::path::PathBuf) {
     let refresh = gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text("Reload").build();
     refresh.connect_clicked(move |_| load());
     header.pack_start(&refresh);
-    let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&header);
-    tv.set_content(Some(&scroll));
-    let d = adw::Dialog::builder().content_width(820).content_height(560).child(&tv).build();
-    d.present(Some(&ctx.window));
+    compat::sheet(&ctx.window, &header, &scroll, 820, 560);
 }

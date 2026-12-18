@@ -2,6 +2,7 @@ mod actions;
 mod app;
 mod bg;
 mod collect;
+mod compat;
 mod docker;
 mod history;
 mod pages;

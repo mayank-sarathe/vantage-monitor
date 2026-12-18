@@ -94,7 +94,7 @@ fn bucket(h: &History, secs: u64, n: usize, kind: u8) -> Vec<(f64, f64)> {
 }
 
 pub fn draw(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist: &History, secs: u64, kind: u8) {
-    let fg = a.color();
+    let fg = crate::compat::fg(a);
     let (r, g, b) = (fg.red() as f64, fg.green() as f64, fg.blue() as f64);
     let (left, right, top, bottom) = (46.0, 8.0, 8.0, 22.0);
     let (pw, ph) = (w - left - right, h - top - bottom);
@@ -187,7 +187,7 @@ pub fn spark(cr: &cairo::Context, w: f64, h: f64, hist: &History, kind: u8) {
 
 /// CPU and memory together, both as a percentage, for the overview's main chart.
 pub fn draw_dual(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist: &History, secs: u64) {
-    let fg = a.color();
+    let fg = crate::compat::fg(a);
     let (r, g, b) = (fg.red() as f64, fg.green() as f64, fg.blue() as f64);
     let (left, right, top, bottom) = (40.0, 6.0, 8.0, 24.0);
     let (pw, ph) = (w - left - right, h - top - bottom);

@@ -2,6 +2,7 @@
 
 use crate::actions::Ctx;
 use crate::bg::{self, Bg};
+use crate::compat::{self, Tone};
 use crate::collect::{fmt_dur, fmt_kb, Collector, Snapshot};
 use crate::sys;
 use crate::history::{self, History};
@@ -80,6 +81,11 @@ const CSS: &str = "
 .heat-hot { color: @destructive_color; font-weight: 800; }
 .vt-filter { padding: 4px 14px; min-height: 0; font-size: 12px; font-weight: 700; border-radius: 999px; background: alpha(currentColor, 0.08); }
 .vt-filter:checked { background: alpha(@vt_blue, 0.22); color: @vt_blue; }
+window, .background { background-color: @window_bg_color; color: @window_fg_color; }
+headerbar { background: @window_bg_color; color: @window_fg_color; box-shadow: none; border: none; min-height: 46px; }
+.vt-sidebar, .vt-sidebar headerbar { background: @vt_side; }
+.vt-dialog-body { opacity: 0.8; }
+.vt-dialog-btn { padding: 8px 14px; border-radius: 10px; font-weight: 600; }
 .vt-cardhead { padding: 14px 16px 10px 16px; }
 .chip-grey image, image.chip-grey { opacity: 1; }
 .vt-cellbar trough { min-width: 0; min-height: 4px; border-radius: 2px; background: alpha(currentColor, 0.10); }
@@ -115,7 +121,7 @@ switch > slider { background: #FFFFFF; border: none; box-shadow: 0 1px 2px alpha
 
 /// Vantage's own colours, so it looks the same on any desktop theme.
 const DARK: &str = "
-@define-color vt_blue #4C9BF5; @define-color vt_teal #2DD4BF;
+@define-color vt_blue #4C9BF5; @define-color vt_teal #2DD4BF; @define-color vt_side #0A0E18;
 @define-color window_bg_color #0F1421; @define-color window_fg_color #E7ECF5;
 @define-color view_bg_color #0F1421; @define-color view_fg_color #E7ECF5;
 @define-color headerbar_bg_color #0F1421; @define-color headerbar_fg_color #E7ECF5; @define-color headerbar_backdrop_color #0F1421;
@@ -129,7 +135,7 @@ const DARK: &str = "
 @define-color success_color #4ADE80; @define-color warning_color #F5B041; @define-color error_color #FF8080;
 ";
 const LIGHT: &str = "
-@define-color vt_blue #2563EB; @define-color vt_teal #0D9488;
+@define-color vt_blue #2563EB; @define-color vt_teal #0D9488; @define-color vt_side #E8ECF3;
 @define-color window_bg_color #F3F5F9; @define-color window_fg_color #131926;
 @define-color view_bg_color #F3F5F9; @define-color view_fg_color #131926;
 @define-color headerbar_bg_color #F3F5F9; @define-color headerbar_fg_color #131926; @define-color headerbar_backdrop_color #F3F5F9;
@@ -233,7 +239,10 @@ struct W {
     badges: Vec<gtk::Label>,
     meters: [(gtk::ProgressBar, gtk::Label); 2],
     stack: gtk::Stack,
-    split: adw::OverlaySplitView,
+    split: adw::Flap,
+    toggle: gtk::ToggleButton,
+    side_view: gtk::Box,
+    header: adw::HeaderBar,
     redraw_history: Rc<dyn Fn()>,
 }
 
@@ -401,7 +410,7 @@ fn draw_cores(a: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: f64, s:
     let n = s.cores.len().max(1) as f64;
     let gap = 4.0;
     let bw = ((w - gap * (n - 1.0)) / n).max(2.0);
-    let fg = a.color();
+    let fg = compat::fg(a);
     for (i, v) in s.cores.iter().enumerate() {
         let x = i as f64 * (bw + gap);
         cr.set_source_rgba(fg.red() as f64, fg.green() as f64, fg.blue() as f64, 0.09);
@@ -447,7 +456,7 @@ fn frame(children: &[&gtk::Widget]) -> (gtk::ScrolledWindow, gtk::Box) {
 fn build_ui(app: &adw::Application) {
     let opts = OPTS.get();
     let provider = gtk::CssProvider::new();
-    provider.load_from_string(CSS);
+    compat::load_css(&provider, CSS);
     if let Some(display) = gdk::Display::default() {
         gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
     }
@@ -460,7 +469,7 @@ fn build_ui(app: &adw::Application) {
     let style = adw::StyleManager::default();
     style.set_color_scheme(scheme(&pref));
     let palette = gtk::CssProvider::new();
-    palette.load_from_string(if style.is_dark() { DARK } else { LIGHT });
+    compat::load_css(&palette, if style.is_dark() { DARK } else { LIGHT });
     if let Some(display) = gdk::Display::default() {
         gtk::style_context_add_provider_for_display(&display, &palette, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
     }
@@ -774,7 +783,8 @@ fn build_ui(app: &adw::Application) {
     let brand = gtk::Box::builder().spacing(10).margin_start(8).build();
     brand.append(&logo(28));
     brand.append(&gtk::Label::builder().label("Vantage").css_classes(["vt-brand"]).build());
-    let side_header = adw::HeaderBar::builder().show_title(false).build();
+    let side_header = adw::HeaderBar::builder().show_end_title_buttons(false).css_classes(["flat"]).build();
+    side_header.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
     side_header.pack_start(&brand);
 
     // System card: this computer's name with live CPU and memory meters.
@@ -814,18 +824,26 @@ fn build_ui(app: &adw::Application) {
     };
     let meters = [meter("CPU"), meter("Memory")];
 
-    let side_view = adw::ToolbarView::new();
-    side_view.add_top_bar(&side_header);
-    side_view.set_content(Some(&sidebar_scroll));
-    side_view.add_bottom_bar(&footer);
+    let side_view = compat::column(&side_header, &sidebar_scroll, Some(footer.upcast_ref()));
+    side_view.add_css_class("vt-sidebar");
+    side_view.set_width_request(220);
+    // Without this the sidebar would take a share of any spare width.
+    side_view.set_hexpand(false);
 
     // Content: search in the middle of the header, menu at the end.
     let toasts = adw::ToastOverlay::new();
     toasts.set_child(Some(&stack));
     let header = adw::HeaderBar::new();
     let toggle = gtk::ToggleButton::builder().icon_name("sidebar-show-symbolic").tooltip_text("Show sidebar").visible(false).build();
+    header.set_show_start_title_buttons(false);
     header.pack_start(&toggle);
-    let search = gtk::SearchEntry::builder().placeholder_text("Search this page").css_classes(["vt-search"]).hexpand(true).build();
+    // A plain entry with a search icon: SearchEntry gained a placeholder only in GTK 4.10.
+    let search = gtk::Entry::builder()
+        .placeholder_text("Search this page")
+        .primary_icon_name("system-search-symbolic")
+        .css_classes(["vt-search"])
+        .hexpand(true)
+        .build();
     header.set_title_widget(Some(&adw::Clamp::builder().maximum_size(420).tightening_threshold(260).hexpand(true).child(&search).build()));
     let menu = gtk::gio::Menu::new();
     let appearance = gtk::gio::Menu::new();
@@ -838,17 +856,27 @@ fn build_ui(app: &adw::Application) {
     menu.append(Some("About Vantage"), Some("win.about"));
     menu.append(Some("Quit"), Some("app.quit"));
     header.pack_end(&gtk::MenuButton::builder().icon_name("open-menu-symbolic").tooltip_text("Menu").menu_model(&menu).primary(true).build());
-    let content_view = adw::ToolbarView::new();
-    content_view.add_top_bar(&header);
-    content_view.set_content(Some(&toasts));
+    let content_view = compat::column(&header, &toasts, None);
 
-    let split = adw::OverlaySplitView::builder().sidebar(&side_view).content(&content_view).build();
-    // The sidebar grows with the window: 220 px on small windows, up to 300 px on big ones.
-    split.set_min_sidebar_width(220.0);
-    split.set_max_sidebar_width(300.0);
-    split.set_sidebar_width_fraction(0.16);
+    // Sidebar beside the content. On a narrow window it folds away and slides over the page.
+    let split = adw::Flap::builder()
+        .flap(&side_view)
+        .content(&content_view)
+        .separator(&gtk::Separator::new(gtk::Orientation::Vertical))
+        .fold_policy(adw::FlapFoldPolicy::Never)
+        .locked(true)
+        .swipe_to_open(false)
+        .build();
+    split.set_vexpand(true);
     // The sidebar is the source of truth; the button only mirrors it.
-    split.bind_property("show-sidebar", &toggle, "active").bidirectional().sync_create().build();
+    split.bind_property("reveal-flap", &toggle, "active").bidirectional().sync_create().build();
+
+    // The layout follows the window width. This zero-height strip spans the window and reports
+    // its width whenever it changes. (libadwaita gained breakpoints only in 1.4.)
+    let probe = gtk::DrawingArea::builder().content_height(0).hexpand(true).build();
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    root.append(&probe);
+    root.append(&split);
 
     let (w, h) = opts.and_then(|o| o.size).unwrap_or((1180, 760));
     let window = adw::ApplicationWindow::builder()
@@ -859,7 +887,7 @@ fn build_ui(app: &adw::Application) {
         .default_height(h)
         .width_request(620)
         .height_request(480)
-        .content(&split)
+        .content(&root)
         .build();
 
     let active = Arc::new(AtomicBool::new(true));
@@ -918,6 +946,9 @@ fn build_ui(app: &adw::Application) {
             meters,
             stack: stack.clone(),
             split: split.clone(),
+            toggle: toggle.clone(),
+            side_view: side_view.clone(),
+            header: header.clone(),
             redraw_history,
         },
     }));
@@ -931,7 +962,7 @@ fn build_ui(app: &adw::Application) {
         let sync = {
             let (palette, win) = (palette.clone(), window.clone());
             move |sm: &adw::StyleManager| {
-                palette.load_from_string(if sm.is_dark() { DARK } else { LIGHT });
+                compat::load_css(&palette, if sm.is_dark() { DARK } else { LIGHT });
                 if sm.is_dark() {
                     win.remove_css_class("vt-light");
                 } else {
@@ -990,22 +1021,32 @@ fn build_ui(app: &adw::Application) {
         app.set_accels_for_action("win.shortcuts", &["<Ctrl>question"]);
     }
 
-    // Breakpoints: the layout follows the window width. When several match, the last one wins.
-    let bp = |cond: &str, mode: Mode| {
-        let b = adw::Breakpoint::new(adw::BreakpointCondition::parse(cond).expect("valid breakpoint"));
+    // Width thresholds for the four layouts.
+    {
         let s = shared.clone();
-        b.connect_apply(move |_| set_mode_later(&s, mode));
-        let s = shared.clone();
-        b.connect_unapply(move |_| set_mode_later(&s, Mode::Normal));
-        b
-    };
-    let narrow = bp("max-width: 1060sp", Mode::Narrow);
-    narrow.add_setter(&split, "collapsed", Some(&true.to_value()));
-    narrow.add_setter(&toggle, "visible", Some(&true.to_value()));
-    narrow.add_setter(&split, "show-sidebar", Some(&false.to_value()));
-    window.add_breakpoint(narrow);
-    window.add_breakpoint(bp("min-width: 1280sp", Mode::Wide));
-    window.add_breakpoint(bp("min-width: 1700sp", Mode::XWide));
+        let mode_for = |width: i32| {
+            if width <= 1060 {
+                Mode::Narrow
+            } else if width >= 1700 {
+                Mode::XWide
+            } else if width >= 1280 {
+                Mode::Wide
+            } else {
+                Mode::Normal
+            }
+        };
+        // Start in the layout for the size the window will open at, so a small window can
+        // actually open small instead of being held open by the wider layout's minimum.
+        let last = Cell::new(mode_for(w));
+        set_mode(&shared, last.get());
+        probe.connect_resize(move |_, width, _| {
+            let mode = mode_for(width);
+            if mode != last.get() {
+                last.set(mode);
+                set_mode_later(&s, mode);
+            }
+        });
+    }
 
     {
         let s = shared.clone();
@@ -1041,7 +1082,7 @@ fn build_ui(app: &adw::Application) {
     }
     {
         let s = shared.clone();
-        search.connect_search_changed(move |e| {
+        search.connect_changed(move |e| {
             s.borrow_mut().filter = e.text().to_string();
             render(&s);
         });
@@ -1091,6 +1132,8 @@ fn build_ui(app: &adw::Application) {
     });
 
     window.present();
+    // Keep keyboard focus off the search box until the user asks for it (Ctrl+F).
+    gtk::prelude::GtkWindowExt::set_focus(&window, gtk::Widget::NONE);
 
     if let Some(p) = opts.and_then(|o| o.page.clone()) {
         select_page(&shared, &p);
@@ -1180,6 +1223,18 @@ fn set_mode(shared: &Shared, mode: Mode) {
         } else {
             app.ctx.window.remove_css_class("vt-wide");
         }
+        // Sidebar: fixed beside the page, or folded away behind the toggle on a narrow window.
+        let narrow = mode == Mode::Narrow;
+        app.w.split.set_fold_policy(if narrow { adw::FlapFoldPolicy::Always } else { adw::FlapFoldPolicy::Never });
+        app.w.split.set_reveal_flap(!narrow);
+        app.w.toggle.set_visible(narrow);
+        app.w.header.set_show_start_title_buttons(narrow);
+        app.w.side_view.set_width_request(match mode {
+            Mode::Narrow => 250,
+            Mode::Normal => 220,
+            Mode::Wide => 250,
+            Mode::XWide => 300,
+        });
         let m = if mode == Mode::Narrow { 16 } else { 28 };
         for c in &app.w.contents {
             c.set_margin_start(m);
@@ -1193,23 +1248,23 @@ fn about(shared: &Shared, win: &adw::ApplicationWindow) {
     let debug = shared.borrow().snap.as_ref().map_or(String::new(), |s| {
         format!("scan {} ms\nprocesses {}\nresident {}\nproportional {}", s.scan_ms, s.procs.len(), fmt_kb(s.self_rss_kb), fmt_kb(s.self_pss_kb))
     });
-    let d = adw::AboutDialog::builder()
-        .application_name("Vantage")
-        .application_icon(APP_ID)
+    let d = gtk::AboutDialog::builder()
+        .program_name("Vantage")
+        .logo_icon_name(APP_ID)
         .version(env!("CARGO_PKG_VERSION"))
-        .developer_name("Vantage contributors")
         .comments("See and control everything running on this computer: projects, dev servers, containers, ports and services.")
+        .website("https://github.com/mayank-sarathe/vantage-monitor")
         .license_type(gtk::License::Gpl30)
-        .debug_info(debug)
+        .system_information(debug)
+        .modal(true)
+        .transient_for(win)
         .build();
-    d.present(Some(win));
+    d.present();
 }
 
 fn shortcuts(win: &adw::ApplicationWindow) {
     let body = "Ctrl+1 … Ctrl+7    Switch page\nCtrl+F    Search this page\nCtrl+R or F5    Refresh now\nCtrl+Q    Quit";
-    let d = adw::AlertDialog::new(Some("Keyboard shortcuts"), Some(body));
-    d.add_responses(&[("ok", "Close")]);
-    d.present(Some(win));
+    compat::ask(win, "Keyboard shortcuts", body, &[("ok", "Close", Tone::Plain)], |_| {});
 }
 
 fn select_page(shared: &Shared, name: &str) {
@@ -1224,8 +1279,8 @@ fn go(shared: &Shared, name: &'static str) {
     let stack = {
         let mut a = shared.borrow_mut();
         a.page = name;
-        if a.w.split.is_collapsed() {
-            a.w.split.set_show_sidebar(false);
+        if a.w.split.is_folded() {
+            a.w.split.set_reveal_flap(false);
         }
         a.w.stack.clone()
     };

@@ -8,7 +8,9 @@
 <p align="center">
   <a href="https://github.com/mayank-sarathe/vantage-monitor/actions/workflows/build.yml"><img src="https://github.com/mayank-sarathe/vantage-monitor/actions/workflows/build.yml/badge.svg" alt="Build"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/GTK-4.14%2B-4a86cf" alt="GTK 4.14+">
+  <img src="https://img.shields.io/badge/GTK-4.6%2B-4a86cf" alt="GTK 4.6+">
+  <img src="https://img.shields.io/badge/Ubuntu-22.04%2B-E95420" alt="Ubuntu 22.04+">
+  <img src="https://img.shields.io/badge/Debian-12%2B-A81D33" alt="Debian 12+">
   <img src="https://img.shields.io/badge/platform-Linux-lightgrey" alt="Platform: Linux">
 </p>
 
@@ -95,13 +97,22 @@ daemon, no root.
 
 ## Requirements
 
-- Linux with **GTK 4.14 or newer** and **libadwaita 1.5 or newer**. That means:
-  - Ubuntu 24.04 or newer, and distributions based on it (Zorin OS 18, Linux Mint 22, Pop!_OS 24.04)
-  - Debian 13 (trixie) or newer
-- systemd and cgroup v2 (the default on all of the above)
-- Optional: Docker, for the Containers page. Your user must be in the `docker` group.
+Vantage runs on Debian-family systems from Ubuntu 22.04 and Debian 12 onwards:
 
-Debian 12 and Ubuntu 22.04 ship an older libadwaita and are not supported.
+| Tested release | Also covers (same base, not tested separately) |
+|---|---|
+| Ubuntu 22.04 LTS | Zorin OS 17, Linux Mint 21, Pop!_OS 22.04 |
+| Ubuntu 24.04 LTS | Zorin OS 18, Linux Mint 22, Pop!_OS 24.04 |
+| Ubuntu 26.04 LTS | |
+| Debian 12 (bookworm) | LMDE 6 |
+| Debian 13 (trixie) | LMDE 7 |
+
+Every release in the left column is installed and run in CI on each change. What that does and
+does not prove is explained in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
+- It needs GTK 4.6 or newer, libadwaita 1.1 or newer, systemd and cgroup v2.
+- Optional: Docker, for the Containers page. Your user must be in the `docker` group.
+- Ubuntu 20.04 and Debian 11 are not supported: they ship no libadwaita and are past end of life.
 
 ## Install
 
@@ -141,33 +152,41 @@ If you prefer not to add a repository, download the package from the
 You will not get automatic updates this way.
 
 ```bash
-wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.1.1/vantage_0.1.1_amd64.deb
+wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.2.0/vantage_0.2.0_amd64.deb
 ```
 
 ```bash
-sudo apt install ./vantage_0.1.1_amd64.deb
+sudo apt install ./vantage_0.2.0_amd64.deb
 ```
 
 ### Option 3: build from source
 
-**Ubuntu 24.04, Zorin OS 18, Linux Mint 22, Pop!_OS 24.04**
+Install the libraries and build tools:
 
 ```bash
 sudo apt update
 ```
 
 ```bash
-sudo apt install -y git build-essential pkg-config libgtk-4-dev libadwaita-1-dev rustc-1.85 cargo-1.85
+sudo apt install -y git build-essential pkg-config curl libgtk-4-dev libadwaita-1-dev
 ```
 
-**Debian 13 (trixie) or newer**
+Vantage needs Rust 1.85 or newer. Debian 13 and Ubuntu 26.04 have it in apt:
 
 ```bash
-sudo apt update
+sudo apt install -y rustc cargo
 ```
 
+Ubuntu 24.04 has it under a versioned name:
+
 ```bash
-sudo apt install -y git build-essential pkg-config libgtk-4-dev libadwaita-1-dev rustc cargo
+sudo apt install -y rustc-1.85 cargo-1.85
+```
+
+On Ubuntu 22.04 and Debian 12 the packaged Rust is too old, so install it with [rustup](https://rustup.rs):
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
 **Then, on any of them**
@@ -271,7 +290,7 @@ See [SECURITY.md](SECURITY.md) for how to report a problem.
 
 This is an early 0.1 release. Being straightforward about its state:
 
-- It has been tested on **one machine** (Zorin OS 18.2, GNOME 46, Wayland). The other listed systems meet the library requirements but are untested.
+- It has been used on **one real desktop** (Zorin OS 18.2, GNOME 46, Wayland). The other releases are verified by installing and rendering in containers, which does not cover a real desktop session.
 - Start, stop and restart of **Docker containers**, and stopping **system services**, have had little real-world testing.
 - Project detection understands Node (`package.json`) and Docker Compose only. Python, Go, Rust and others are not detected yet.
 - Ports owned by other users show without a process name, because that needs root.
@@ -287,10 +306,10 @@ The 0.1 releases are early. The plan towards 1.0, in short:
 
 | Version | Focus |
 |---|---|
-| 0.2 | Automated tests, an arm64 package, a settings window, testing on more distributions |
-| 0.3 | More project types (Python, Go, Rust), Podman, user services, UDP ports |
-| 0.4 | Detail panel, disk and network I/O, live logs, notifications |
-| 0.5 | Translations, accessibility, optional background mode |
+| 0.3 | Automated parser tests, an arm64 package, a settings window |
+| 0.4 | More project types (Python, Go, Rust), Podman, user services, UDP ports |
+| 0.5 | Detail panel, disk and network I/O, live logs, notifications |
+| 0.6 | Translations, accessibility, optional background mode |
 
 The full list, and what 1.0 has to mean, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -300,6 +319,7 @@ The full list, and what 1.0 has to mean, is in [docs/ROADMAP.md](docs/ROADMAP.md
 |---|---|
 | [docs/INSTALL.md](docs/INSTALL.md) | Supported systems, every install method, troubleshooting |
 | [docs/USAGE.md](docs/USAGE.md) | Each page, table controls, command line, environment variables |
+| [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) | Supported releases, how they are tested, how the range was decided |
 | [docs/FAQ.md](docs/FAQ.md) | Common questions |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Source layout, data flow, design decisions |
 | [docs/INTERNALS.md](docs/INTERNALS.md) | Where every number comes from and how it is calculated |

@@ -1,6 +1,7 @@
 # Architecture
 
-Vantage is one Rust binary using `gtk4` 0.9 and `libadwaita` 0.7. There is no daemon and no
+Vantage is one Rust binary using `gtk4` 0.9 and `libadwaita` 0.7, restricted to the APIs of
+GTK 4.6 and libadwaita 1.1 (see [COMPATIBILITY.md](COMPATIBILITY.md)). There is no daemon and no
 privileged helper. Everything is read from interfaces the kernel, systemd and Docker already expose.
 
 ## Source layout
@@ -8,6 +9,7 @@ privileged helper. Everything is read from interfaces the kernel, systemd and Do
 | File | Responsibility |
 |---|---|
 | `src/main.rs` | Command-line flags; starts the window or a headless mode |
+| `src/compat.rs` | Stand-ins for newer GTK/libadwaita APIs, so one binary runs from Ubuntu 22.04 up |
 | `src/collect.rs` | Reads `/proc`: every process, CPU from tick deltas, listening sockets and their owners, project attribution |
 | `src/sys.rs` | Machine-wide numbers: CPU split, per-core load, load average, memory breakdown, swap, disk, uptime |
 | `src/docker.rs` | Minimal HTTP client over the Docker unix socket; container list, cgroup stats, start/stop/restart/kill |
@@ -51,9 +53,11 @@ detached from Vantage and inherit the user's login environment (nvm, asdf and si
 **Privilege.** Vantage never runs as root. Service control goes through `pkexec systemctl`, so
 polkit shows its own dialog.
 
-**Responsive layout.** Three libadwaita breakpoints (1060, 1280 and 1700 px) change the sidebar,
-which columns show, and how the overview panels are arranged. Column widths are fixed so they
-line up across groups and do not shift as data changes.
+**Responsive layout.** A zero-height strip across the top of the window reports its width on
+every resize. Three thresholds (1060, 1280 and 1700 px) select one of four layouts, which change
+the sidebar, which columns show, and how the overview panels are arranged. This replaces
+libadwaita's breakpoints, which need 1.4. Column widths are fixed so they line up across groups
+and do not shift as data changes.
 
 **Navigation.** The sidebar changes page on row activation, not on selection, because GTK moves
 the selection when keyboard focus shifts (for example on window resize).
@@ -63,7 +67,9 @@ the selection when keyboard focus shifts (for example on window resize).
 There is no automated test suite yet. Two built-in checks exist:
 
 - `vantage --screenshot out.png --page <name> --size WxH` renders any page to a PNG without a
-  screenshot tool. libadwaita prints a warning if the content needs more width than the window,
-  which is how layout overflow is caught.
+  screenshot tool. If the PNG comes out wider than the size asked for, the layout needs more
+  width than that window has, which is how layout overflow is caught.
+- `scripts/test-distro.sh <image>` installs the built package on a clean distribution image and
+  runs the checks above there.
 - `VANTAGE_NAVTEST=1 vantage --screenshot out.png` simulates selection drift and clicks in the
   sidebar and prints the resulting page and highlighted row.

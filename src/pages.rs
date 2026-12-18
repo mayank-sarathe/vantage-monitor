@@ -570,6 +570,17 @@ pub fn services_rows(d: &Data) -> Vec<Row> {
     }
     let mut rows = Vec::new();
     let list: Vec<_> = d.bg.services.iter().filter(|s| hit(d.filter, &[&s.unit, &s.desc])).collect();
+    if list.is_empty() {
+        return vec![Row::Empty {
+            icon: "emblem-system-symbolic",
+            title: if d.filter.is_empty() { "No services found".into() } else { "No service matches your search".into() },
+            body: if d.filter.is_empty() {
+                "Vantage lists services managed by systemd. None are running here, or this system does not use systemd.".into()
+            } else {
+                "Try a shorter search.".into()
+            },
+        }];
+    }
     let mem: u64 = list.iter().map(|s| s.mem_kb).sum();
     rows.push(Row::Group {
         key: "svc".into(),
@@ -756,7 +767,8 @@ pub fn page_stats(d: &Data, page: &str) -> Vec<(String, String)> {
                 p(s.len().to_string(), "running now"),
                 p(fmt_kb(mem), "used by all services"),
                 p(boot.to_string(), "start when the computer boots"),
-                p(format!("{cpu:.1}%"), "used by all services"),
+                // Rounding can leave a negative zero, which would print as "-0.0%".
+                p(format!("{:.1}%", if cpu > 0.05 { cpu } else { 0.0 }), "used by all services"),
             ]
         }
         _ => Vec::new(),

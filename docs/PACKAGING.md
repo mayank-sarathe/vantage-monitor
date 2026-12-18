@@ -75,23 +75,23 @@ Then commit and push inside `../vantage-pages`.
 ## Verifying a download
 
 ```bash
-wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.1.1/SHA256SUMS
+wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.2.0/SHA256SUMS
 ```
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
 
-It should print `vantage_0.1.1_amd64.deb: OK`.
+It should print `vantage_0.2.0_amd64.deb: OK`.
 
 Inspect a package before installing it:
 
 ```bash
-dpkg-deb --info vantage_0.1.1_amd64.deb
+dpkg-deb --info vantage_0.2.0_amd64.deb
 ```
 
 ```bash
-dpkg-deb --contents vantage_0.1.1_amd64.deb
+dpkg-deb --contents vantage_0.2.0_amd64.deb
 ```
 
 ## What the package contains
@@ -111,12 +111,31 @@ started.
 
 | Field | Packages | Why |
 |---|---|---|
-| Depends | `libgtk-4-1 (>= 4.14)`, `libadwaita-1-0 (>= 1.5)`, `libc6` | The toolkit the binary links against |
+| Depends | `libgtk-4-1 (>= 4.6)`, `libadwaita-1-0 (>= 1.1)`, `libc6 (>= 2.35)` | The toolkit the binary links against, at the versions in Ubuntu 22.04 |
 | Depends | `procps`, `util-linux`, `coreutils` | `kill`, `setsid` and `df`, which Vantage calls |
 | Recommends | `librsvg2-common` | Renders the SVG logo |
 | Recommends | `pkexec` or `policykit-1` | Password prompt for stopping system services |
 | Recommends | `xdg-utils` | Opening folders and browser links |
 | Suggests | `docker.io` or `docker-ce` | Only needed for the Containers page |
+
+## One package for every release
+
+The release package is built inside an Ubuntu 22.04 container, the oldest supported release:
+
+```bash
+./scripts/build-release.sh
+```
+
+A program linked against old libraries runs with newer ones, but not the other way round.
+Building on 22.04 therefore gives one `.deb` that installs on Ubuntu 22.04 through 26.04 and
+Debian 12 and 13. Then each release is checked:
+
+```bash
+./scripts/test-distro.sh debian:12
+```
+
+`make deb` still exists for a quick local package, but that one is only good for your own
+release and newer. Always publish the output of `build-release.sh`.
 
 ## How the package is built
 
@@ -135,13 +154,13 @@ Adding one is part of the path to those routes.
 
 1. Update `version` in `Cargo.toml` and add a section to `CHANGELOG.md`.
 2. Add a `<release>` line to `data/org.vantage.Vantage.metainfo.xml`.
-3. `make deb`, then generate the checksum: `cd dist && sha256sum *.deb > SHA256SUMS`.
+3. `./scripts/build-release.sh`, run `./scripts/test-distro.sh` for each supported image, then generate the checksum: `cd dist && sha256sum *.deb > SHA256SUMS`.
 4. Commit, tag `v<version>`, push.
 5. `gh release create v<version> dist/*.deb dist/SHA256SUMS`.
 6. Update the apt repository (see above) so `apt upgrade` picks up the new version.
 
-CI (`.github/workflows/build.yml`) builds the binary and the package on a clean Ubuntu 24.04
-runner for every push, which is what keeps the build instructions honest.
+CI (`.github/workflows/build.yml`) builds the package in an Ubuntu 22.04 container and installs
+and runs it on all five supported releases for every push.
 
 ## Other formats
 

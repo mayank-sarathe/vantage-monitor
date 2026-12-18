@@ -2,7 +2,9 @@
 #   make                     build the release binary
 #   sudo make install        install for all users under /usr/local
 #   make install PREFIX=~/.local    install for your user only (no sudo)
-#   make deb                 build a .deb package into dist/
+#   make deb                 build a .deb for this machine's release into dist/
+#   make release             build the publishable .deb on Ubuntu 22.04 (needs Docker)
+#   make test-distros        install and run it on every supported release (needs Docker)
 
 # Ubuntu 24.04 ships Rust 1.85 as cargo-1.85 / rustc-1.85; elsewhere plain cargo is used.
 CARGO ?= $(shell command -v cargo-1.85 2>/dev/null || echo cargo)
@@ -11,7 +13,7 @@ PREFIX ?= /usr/local
 DESTDIR ?=
 APP_ID := org.vantage.Vantage
 
-.PHONY: build install uninstall deb clean
+.PHONY: build install uninstall deb release test-distros clean
 
 build:
 	RUSTC=$(RUSTC) $(CARGO) build --release --locked
@@ -33,6 +35,14 @@ uninstall:
 
 deb: build
 	./scripts/build-deb.sh
+
+# The package to publish: built on Ubuntu 22.04 so it runs on every supported release.
+release:
+	./scripts/build-release.sh
+
+# Install and run the release package on each supported release. Needs Docker.
+test-distros:
+	@for img in ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13; do ./scripts/test-distro.sh $$img || exit 1; done
 
 clean:
 	$(CARGO) clean

@@ -8,8 +8,9 @@ Nothing here is a promise or a date. Items move as people report what matters to
 ## Done
 
 - **0.1.1:** a signed apt repository, so `sudo apt install vantage` and normal updates work.
+- **0.2.0:** Ubuntu 22.04 and Debian 12 support, with every supported release installed and run in CI.
 
-## 0.2: make it trustworthy
+## 0.3: make it trustworthy
 
 The goal is that a stranger can install it and rely on what it shows.
 
@@ -19,9 +20,9 @@ The goal is that a stranger can install it and rely on what it shows.
   (see [INTERNALS.md](INTERNALS.md#known-assumptions)).
 - **arm64 package** built in CI alongside amd64.
 - **Settings window**: projects folder, refresh interval, suspect thresholds, default theme.
-- **Verified on more systems**: Ubuntu 24.04, Debian 13, Linux Mint 22, Pop!_OS 24.04.
+- **Verified on real desktops** beyond containers: Ubuntu, Debian, Linux Mint, Pop!_OS.
 
-## 0.3: cover more of what developers run
+## 0.4: cover more of what developers run
 
 - **More project types**: Python (`pyproject.toml`, `manage.py`), Go, Rust, PHP, `Makefile` and
   `Procfile` targets.
@@ -31,7 +32,7 @@ The goal is that a stranger can install it and rely on what it shows.
 - **UDP ports** and the address family of each listener.
 - **Restart** for dev servers, not only containers.
 
-## 0.4: depth
+## 0.5: depth
 
 - **Detail panel** for a selected row: full command, environment, open files, child processes,
   per-process CPU and memory history.
@@ -40,7 +41,7 @@ The goal is that a stranger can install it and rely on what it shows.
 - **Live log view** that follows output, for things started from Vantage and for containers.
 - **Notifications** when something becomes a suspect or a port opens to the network.
 
-## 0.5: polish
+## 0.6: polish
 
 - **Translations** (gettext) and right-to-left layout.
 - **Accessibility pass**: screen reader labels, full keyboard navigation, contrast check.
@@ -52,7 +53,7 @@ The goal is that a stranger can install it and rely on what it shows.
 Vantage is 1.0 when all of these are true:
 
 1. It has automated tests and they run in CI on every change.
-2. It has been used on at least four distributions without layout or data errors.
+2. It has been used on real desktops of at least four distributions without layout or data errors.
 3. It installs and updates through a signed apt repository.
 4. Its settings and history file formats are documented and will stay compatible.
 5. Every action that changes the system has been exercised by tests or by documented manual checks.

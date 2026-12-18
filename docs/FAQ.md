@@ -62,9 +62,18 @@ project types are on the roadmap.
 mkdir -p ~/.config/vantage && echo "~/work" > ~/.config/vantage/projects_dir
 ```
 
+### Does it work on Ubuntu 22.04 or Debian 12?
+
+Yes, since 0.2. The same package covers Ubuntu 22.04 to 26.04 and Debian 12 and 13, and each is
+tested in CI. See [COMPATIBILITY.md](COMPATIBILITY.md).
+
+### What about Ubuntu 20.04 or Debian 11?
+
+No. They do not ship libadwaita, the toolkit Vantage is built on, and both are past end of life.
+
 ### Can I use it on Fedora or Arch?
 
-It should build wherever GTK 4.14 and libadwaita 1.5 are available, but only Debian-family
+It should build wherever GTK 4.6 and libadwaita 1.1 are available, but only Debian-family
 systems have install instructions and nobody has tested the others. Reports are welcome.
 
 ### Why not Flatpak?

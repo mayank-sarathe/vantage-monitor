@@ -31,10 +31,13 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first; it explains where thing
 ## Before you open a pull request
 
 - The build has no warnings.
-- Check the layout at the breakpoint boundaries. No run should print an `exceeds` warning:
+- Use only APIs available in **GTK 4.6 and libadwaita 1.1**. `Cargo.toml` enforces this: newer
+  calls do not compile. If you need something newer, add a stand-in to `src/compat.rs`.
+- If you have Docker, run `./scripts/build-release.sh` and `./scripts/test-distro.sh ubuntu:22.04`.
+- Check the layout at the breakpoint boundaries. Each PNG must be exactly the width asked for:
 
   ```bash
-  for w in 620 1061 1281 1701; do ./target/release/vantage --page overview --size ${w}x800 --screenshot /tmp/v-$w.png 2>&1 | grep exceeds; done
+  for w in 620 1061 1281 1701; do ./target/release/vantage --page overview --size ${w}x800 --screenshot /tmp/v-$w.png; file /tmp/v-$w.png; done
   ```
 
 - Check both themes (`--theme light`, `--theme dark`).

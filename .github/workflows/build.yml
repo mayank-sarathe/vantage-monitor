@@ -1,4 +1,4 @@
-name: Build
+name: Build and test
 
 on:
   push:
@@ -6,19 +6,49 @@ on:
   pull_request:
 
 jobs:
+  # Build on the oldest supported release so the binary runs on all newer ones.
   build:
     runs-on: ubuntu-24.04
+    container: ubuntu:22.04
     steps:
-      - uses: actions/checkout@v4
       - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libgtk-4-dev libadwaita-1-dev rustc-1.85 cargo-1.85
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential pkg-config ca-certificates curl dpkg-dev libgtk-4-dev libadwaita-1-dev
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.85.1
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
       - name: Build
-        run: make
+        run: cargo build --release --locked
       - name: Build .deb
-        run: make deb
+        run: ./scripts/build-deb.sh
       - uses: actions/upload-artifact@v4
         with:
           name: vantage-deb
           path: dist/*.deb
+
+  # Install the package on each supported release and check that it starts and renders.
+  test:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:12", "debian:13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vantage-deb
+          path: dist
+      - name: Install and run on ${{ matrix.image }}
+        run: ./scripts/test-distro.sh "${{ matrix.image }}" dist/test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ strategy.job-index }}
+          path: dist/test/*.png

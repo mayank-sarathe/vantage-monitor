@@ -2,22 +2,20 @@
 
 ## Supported systems
 
-Vantage needs GTK 4.14+, libadwaita 1.5+, systemd and cgroup v2.
-
 | Distribution | Works? |
 |---|---|
-| Ubuntu 24.04 and newer | Yes |
-| Zorin OS 18, Linux Mint 22, Pop!_OS 24.04 | Yes (Ubuntu 24.04 base) |
-| Debian 13 (trixie) and newer | Yes |
-| Ubuntu 22.04, Debian 12 | No, libadwaita is too old |
+| Ubuntu 22.04, 24.04, 26.04 | Yes, tested in CI |
+| Debian 12, 13 | Yes, tested in CI |
+| Zorin OS 17 / 18, Linux Mint 21 / 22, Pop!_OS 22.04 / 24.04 | Expected to (same base), not tested separately |
+| Ubuntu 20.04, Debian 11 | No: no libadwaita, and past end of life |
 
-Check your versions:
+Vantage needs GTK 4.6+, libadwaita 1.1+, systemd and cgroup v2. Check your versions:
 
 ```bash
 dpkg -s libgtk-4-1 libadwaita-1-0 | grep -E '^(Package|Version)'
 ```
 
-Only Zorin OS 18.2 has been tested so far. Please report results on other systems.
+The full picture, including what "tested" means, is in [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## From the apt repository (recommended)
 
@@ -56,11 +54,11 @@ gpg --show-keys /usr/share/keyrings/vantage-archive-keyring.gpg
 ## From the .deb package
 
 ```bash
-wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.1.1/vantage_0.1.1_amd64.deb
+wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.2.0/vantage_0.2.0_amd64.deb
 ```
 
 ```bash
-sudo apt install ./vantage_0.1.1_amd64.deb
+sudo apt install ./vantage_0.2.0_amd64.deb
 ```
 
 `apt` installs the libraries it depends on. The package puts:
@@ -73,25 +71,22 @@ sudo apt install ./vantage_0.1.1_amd64.deb
 
 ### 1. Install the build tools
 
-Ubuntu 24.04 and its derivatives ship Rust 1.85 under versioned names:
+Libraries and compiler, on every supported release:
 
 ```bash
-sudo apt install -y git build-essential pkg-config libgtk-4-dev libadwaita-1-dev rustc-1.85 cargo-1.85
+sudo apt install -y git build-essential pkg-config curl libgtk-4-dev libadwaita-1-dev
 ```
 
-Debian 13 ships it as the default:
+Rust 1.85 or newer:
 
-```bash
-sudo apt install -y git build-essential pkg-config libgtk-4-dev libadwaita-1-dev rustc cargo
-```
+| Release | Command |
+|---|---|
+| Debian 13, Ubuntu 26.04 | `sudo apt install -y rustc cargo` |
+| Ubuntu 24.04 | `sudo apt install -y rustc-1.85 cargo-1.85` |
+| Ubuntu 22.04, Debian 12 | Packaged Rust is too old. Use [rustup](https://rustup.rs): `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh` |
 
-Alternatively, install Rust with [rustup](https://rustup.rs) and only the libraries from apt:
-
-```bash
-sudo apt install -y git build-essential pkg-config libgtk-4-dev libadwaita-1-dev
-```
-
-Any Rust from 1.85 on works with the committed `Cargo.lock`.
+A build made on your own machine links against that machine's libraries. It will run there and
+on newer releases, not on older ones. The official package is built on Ubuntu 22.04 for that reason.
 
 ### 2. Build
 

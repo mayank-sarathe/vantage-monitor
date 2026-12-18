@@ -3,6 +3,26 @@
 All notable changes to Vantage are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0] - 2026-12-18
+
+### Added
+- **Ubuntu 22.04 and Debian 12 support.** One package now runs on Ubuntu 22.04, 24.04 and 26.04
+  and on Debian 12 and 13. The minimum libraries dropped from GTK 4.14 / libadwaita 1.5 to
+  GTK 4.6 / libadwaita 1.1.
+- CI installs and runs the package on all five releases for every change.
+- `scripts/build-release.sh` builds the release package in an Ubuntu 22.04 container;
+  `scripts/test-distro.sh` installs and exercises it on a clean image.
+- `docs/COMPATIBILITY.md`.
+
+### Changed
+- Dialogs, the sidebar and responsive layout switching no longer rely on libadwaita 1.4+ widgets
+  (see `src/compat.rs`).
+- A window asked to open small now opens small; the layout is chosen before the window appears.
+
+### Fixed
+- The Services page showed "-0.0%" CPU and an empty group when no service was found. It now
+  shows 0.0% and an explanatory empty state.
+
 ## [0.1.1] - 2026-12-18
 
 ### Fixed

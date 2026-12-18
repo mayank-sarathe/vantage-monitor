@@ -1,5 +1,6 @@
 /target
 /dist
+/.build-release
 /.cargo
 *.deb
 # Local design scratch files
@@ -8,3 +9,9 @@
 /private/
 *.private.asc
 *.rev
+# Archives are never part of the source. They have carried private backups before.
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
