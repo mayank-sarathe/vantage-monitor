@@ -12,6 +12,17 @@ mod sys;
 mod table;
 
 use collect::{fmt_dur, fmt_kb, Collector};
+
+/// Prints a line, and exits quietly if the reader has gone away (for example `vantage --text | head`).
+/// Plain `println!` would abort with a crash report in that case.
+macro_rules! outln {
+    ($($arg:tt)*) => {{
+        use std::io::Write;
+        if writeln!(std::io::stdout(), $($arg)*).is_err() {
+            std::process::exit(0);
+        }
+    }};
+}
 use std::time::Duration;
 
 fn main() -> gtk::glib::ExitCode {
@@ -33,8 +44,8 @@ fn main() -> gtk::glib::ExitCode {
             .flat_map(|p| p.specs.into_iter().map(move |s| (p.name.clone(), s)))
             .find(|(_, s)| s.dir.to_string_lossy() == dir);
         match spec {
-            Some((p, s)) => println!("{:?}", projects::start(&p, &s)),
-            None => println!("no runnable project at {dir}"),
+            Some((p, s)) => outln!("{:?}", projects::start(&p, &s)),
+            None => outln!("no runnable project at {dir}"),
         }
         return gtk::glib::ExitCode::SUCCESS;
     }
@@ -55,9 +66,9 @@ fn main() -> gtk::glib::ExitCode {
 
 fn list_projects() {
     for p in projects::discover() {
-        println!("{}  ({})", p.name, p.root.display());
+        outln!("{}  ({})", p.name, p.root.display());
         for s in &p.specs {
-            println!("    {:<28} {}", s.label, projects::command_line(s));
+            outln!("    {:<28} {}", s.label, projects::command_line(s));
         }
     }
 }
@@ -68,7 +79,7 @@ fn run_text() {
     c.snapshot();
     std::thread::sleep(Duration::from_secs(1));
     let s = c.snapshot();
-    println!(
+    outln!(
         "CPU {:.0}% | Memory: {} used of {} | {} processes | scan {} ms | vantage: RSS {} PSS {}",
         s.cpu_total,
         fmt_kb(s.mem_total_kb.saturating_sub(s.mem_avail_kb)),
@@ -78,9 +89,9 @@ fn run_text() {
         fmt_kb(s.self_rss_kb),
         fmt_kb(s.self_pss_kb)
     );
-    println!("\nRunning things (listening on a port):");
+    outln!("\nRunning things (listening on a port):");
     for it in &s.items {
-        println!(
+        outln!(
             "  {:<34} {:<11} {:<12} {:>5.1}% {:>8}  up {:<9} avg {:>4.1}%  project={}{}",
             it.label,
             it.kind,
