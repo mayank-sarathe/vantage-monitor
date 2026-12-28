@@ -9,13 +9,16 @@ Nothing here is a promise or a date. Items move as people report what matters to
 
 - **0.1.1:** a signed apt repository, so `sudo apt install vantage` and normal updates work.
 - **0.2.0:** Ubuntu 22.04 and Debian 12 support, with every supported release installed and run in CI.
+- **0.3.0:** the name Vantage Monitor, flat light and dark themes, unit tests for the parsers, and
+  fixes from a security, reliability and accessibility audit.
 
-## 0.3: make it trustworthy
+## Next: make it trustworthy
 
 The goal is that a stranger can install it and rely on what it shows.
 
-- **Automated tests** for the parsers (`/proc/<pid>/stat`, `/proc/net/tcp`, cgroup files, Docker
-  JSON, `systemctl` output) using recorded sample files.
+- **Keep the window responsive:** read `/proc` off the interface thread, show when data is stale,
+  and pause while minimised.
+- **Keyboard and screen-reader access** to table rows and controls.
 - **Read the real clock tick and page size** from the system instead of assuming 100 Hz and 4 KB
   (see [INTERNALS.md](INTERNALS.md#known-assumptions)).
 - **arm64 package** built in CI alongside amd64.

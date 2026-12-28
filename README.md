@@ -152,11 +152,11 @@ If you prefer not to add a repository, download the package from the
 You will not get automatic updates this way.
 
 ```bash
-wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.2.0/vantage_0.2.0_amd64.deb
+wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.3.0/vantage_0.3.0_amd64.deb
 ```
 
 ```bash
-sudo apt install ./vantage_0.2.0_amd64.deb
+sudo apt install ./vantage_0.3.0_amd64.deb
 ```
 
 ### Option 3: build from source
@@ -289,7 +289,7 @@ See [SECURITY.md](SECURITY.md) for how to report a problem.
 
 ## Known limitations
 
-This is an early release (0.2). Being straightforward about its state:
+This is an early release (0.3). Being straightforward about its state:
 
 - It has been used on **one real desktop** (Zorin OS 18.2, GNOME 46, Wayland). The other releases are verified by installing and rendering in containers, which does not cover a real desktop session.
 - Start, stop and restart of **Docker containers**, and stopping **system services**, have had little real-world testing.
