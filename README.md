@@ -14,7 +14,10 @@
   <img src="https://img.shields.io/badge/platform-Linux-lightgrey" alt="Platform: Linux">
 </p>
 
-![Vantage Monitor overview, dark theme](docs/screenshots/overview-dark.png)
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/screenshots/phone-overview-light.png">
+  <img src="docs/screenshots/overview-dark.png" alt="Vantage Monitor overview">
+</picture>
 
 ## Contents
 
@@ -81,19 +84,57 @@ daemon, no root.
 
 **General**
 - Light and dark themes with their own palette
-- Responsive: works from a 620 px window to full screen
+- Adapts to the window: a phone layout under 600 px, a tablet layout up to 1060 px, desktop layouts above
 - Sort any column, fold groups, search the current page, "Running only" filter
 - Normal stop and force stop
 
 ## Screenshots
 
-| Overview (light) | Projects |
-|---|---|
-| ![Overview, light theme](docs/screenshots/overview-light.png) | ![Projects](docs/screenshots/projects-dark.png) |
+### Desktop
 
-| Services | History |
-|---|---|
-| ![Services](docs/screenshots/services-light.png) | ![History](docs/screenshots/history-dark.png) |
+<table>
+<tr>
+<td valign="top"><img src="docs/screenshots/overview-light.png" alt="Overview, light theme" width="100%"><br><sub>Overview, light</sub></td>
+<td valign="top"><img src="docs/screenshots/projects-dark.png" alt="Projects, dark theme" width="100%"><br><sub>Projects, dark</sub></td>
+</tr>
+</table>
+<table>
+<tr>
+<td valign="top"><img src="docs/screenshots/ports-light.png" alt="Ports, light theme" width="100%"><br><sub>Ports: local only or open to the network</sub></td>
+<td valign="top"><img src="docs/screenshots/history-dark.png" alt="History, dark theme" width="100%"><br><sub>History, dark</sub></td>
+</tr>
+</table>
+<table>
+<tr>
+<td valign="top"><img src="docs/screenshots/services-light.png" alt="Services, light theme" width="100%"><br><sub>System services</sub></td>
+<td></td>
+</tr>
+</table>
+
+### Tablet and half-screen
+
+<table>
+<tr>
+<td valign="top"><img src="docs/screenshots/tablet-overview-dark.png" alt="Overview on a tablet-width window" width="100%"><br><sub>Overview, 820 px</sub></td>
+<td valign="top"><img src="docs/screenshots/tablet-projects-light.png" alt="Projects on a tablet-width window" width="100%"><br><sub>Projects, 820 px</sub></td>
+</tr>
+</table>
+
+### Phone
+
+<table>
+<tr>
+<td valign="top"><img src="docs/screenshots/phone-overview-light.png" alt="Overview on a phone-width window" width="100%"><br><sub>Overview</sub></td>
+<td valign="top"><img src="docs/screenshots/phone-projects-dark.png" alt="Projects on a phone-width window" width="100%"><br><sub>Projects</sub></td>
+<td valign="top"><img src="docs/screenshots/phone-ports-light.png" alt="Ports on a phone-width window" width="100%"><br><sub>Ports</sub></td>
+</tr>
+</table>
+
+The phone and tablet pictures show the same Linux app in a window of that width. There is no
+Android or iOS version, and it has not yet been tried on a Linux phone or with touch.
+
+The pictures use demo projects and example history, except the Services page, which shows the
+ordinary system services of a real machine. `scripts/screenshots.sh` retakes the demo ones.
 
 ## Requirements
 

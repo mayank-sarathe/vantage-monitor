@@ -285,6 +285,9 @@ pub fn card(title: &str, stats_l: &gtk::Label, area: &gtk::DrawingArea) -> gtk::
     let head = gtk::Box::builder().spacing(8).build();
     head.append(&gtk::Label::builder().label(title).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
     stats_l.add_css_class("dim-label");
+    // On a phone the figures take a second line instead of holding the window open.
+    stats_l.set_wrap(true);
+    stats_l.set_xalign(1.0);
     head.append(stats_l);
     let inner = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)

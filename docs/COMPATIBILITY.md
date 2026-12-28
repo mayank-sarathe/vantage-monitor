@@ -72,7 +72,7 @@ table at the top of this page.
 
 | Newer API | Needs | Replaced with |
 |---|---|---|
-| `AdwBreakpoint` | libadwaita 1.4 | A zero-height strip that reports the window width, and four layouts chosen from it |
+| `AdwBreakpoint` | libadwaita 1.4 | A zero-height strip that reports the window width, and five layouts chosen from it |
 | `AdwOverlaySplitView` | libadwaita 1.4 | `AdwFlap` |
 | `AdwToolbarView` | libadwaita 1.4 | A vertical box |
 | `AdwAlertDialog`, `AdwDialog` | libadwaita 1.5 | Small modal windows built from basic widgets |
