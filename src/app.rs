@@ -5,6 +5,7 @@ use crate::bg::{self, Bg};
 use crate::compat::{self, Tone};
 use crate::collect::{fmt_dur, fmt_kb, Collector, Snapshot};
 use crate::sys;
+use crate::theme;
 use crate::history::{self, History};
 use crate::pages::{self, Data};
 use crate::table::{Col, Layout, Show, Table};
@@ -19,135 +20,6 @@ const APP_ID: &str = "org.vantage.Vantage";
 const REFRESH_SECS: u32 = 3;
 
 const LOGO: &[u8] = include_bytes!("../assets/vantage.svg");
-
-const CSS: &str = "
-@define-color vt_blue #4C9BF5;
-@define-color vt_teal #2DD4BF;
-.vt-content { background-image: linear-gradient(to bottom, alpha(@vt_blue, 0.07), alpha(@vt_blue, 0) 260px); }
-.vt-brand { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
-.vt-section { font-size: 10.5px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; opacity: 0.45; margin: 14px 20px 4px 20px; }
-.vt-nav { background: none; }
-.vt-nav row { border-radius: 10px; margin: 1px 10px; padding: 3px 6px; transition: background 120ms ease; }
-.vt-nav row:selected { background: alpha(@vt_blue, 0.20); color: @window_fg_color; }
-.vt-nav row:selected label { font-weight: 700; }
-.vt-nav row:selected image { color: @vt_blue; }
-.vt-wide .vt-nav row { padding: 6px 8px; margin: 2px 12px; }
-.vt-wide .vt-nav row label { font-size: 15px; }
-.vt-wide .vt-brand { font-size: 21px; }
-.vt-wide .vt-section { margin: 18px 24px 6px 24px; }
-.vt-badge { font-size: 11px; font-weight: 700; padding: 0 7px; min-width: 8px; border-radius: 999px; background: alpha(currentColor, 0.12); font-feature-settings: 'tnum'; }
-.vt-badge.warn { background: alpha(@warning_color, 0.22); color: @warning_color; }
-.vt-live { color: @success_color; font-size: 9px; }
-.vt-syscard { background: alpha(currentColor, 0.05); border: 1px solid alpha(currentColor, 0.07); border-radius: 14px; padding: 12px 14px; margin: 10px 12px 12px 12px; }
-.vt-syscard progressbar trough, .vt-top progressbar trough { min-height: 5px; border-radius: 3px; background: alpha(currentColor, 0.10); }
-.vt-syscard progressbar progress, .vt-top progressbar progress { min-height: 5px; border-radius: 3px; background-image: linear-gradient(to right, @vt_blue, @vt_teal); }
-.vt-card { background: alpha(currentColor, 0.045); border: 1px solid alpha(currentColor, 0.07); border-radius: 16px; box-shadow: 0 1px 3px alpha(black, 0.18); }
-.vt-group { background: alpha(currentColor, 0.035); border: 1px solid alpha(currentColor, 0.08); border-radius: 16px; margin-top: 12px; box-shadow: 0 1px 3px alpha(black, 0.16); }
-.vt-gh { background: alpha(currentColor, 0.04); border-top: 1px solid alpha(currentColor, 0.06); padding: 7px 14px; min-height: 24px; }
-.vt-gtitle { font-weight: 700; font-size: 14px; }
-.vt-thead { padding: 2px 15px 8px 15px; }
-.vt-head { font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; opacity: 0.5; padding: 8px 0 0 0; }
-.vt-row { padding: 10px 14px; border-top: 1px solid alpha(currentColor, 0.06); min-height: 36px; transition: background 120ms ease; }
-.vt-row:hover { background: alpha(currentColor, 0.05); }
-.vt-name { font-weight: 600; }
-.vt-num { font-feature-settings: 'tnum'; }
-.vt-chip { border-radius: 9px; }
-.chip-blue { background: alpha(#4C9BF5, 0.18); color: #6FB1FA; }
-.chip-teal { background: alpha(#2DD4BF, 0.16); color: #45DBC8; }
-.chip-violet { background: alpha(#A78BFA, 0.18); color: #B9A3FB; }
-.chip-amber { background: alpha(#F5B041, 0.17); color: #F7BE62; }
-.chip-green { background: alpha(#4ADE80, 0.16); color: #66E394; }
-.chip-grey { background: alpha(currentColor, 0.09); opacity: 0.85; }
-.vt-btn { padding: 4px 15px; min-height: 0; font-size: 12px; font-weight: 700; border-radius: 999px; }
-.vt-danger { color: @destructive_color; background: alpha(@destructive_color, 0.13); }
-.vt-danger:hover { background: alpha(@destructive_color, 0.26); }
-.vt-go { color: #0B1220; background-image: linear-gradient(to right, @vt_blue, @vt_teal); }
-.vt-go:hover { filter: brightness(1.1); }
-.vt-pill { font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
-.pill-ok { background: alpha(@success_color, 0.18); color: @success_color; }
-.pill-idle { background: alpha(@warning_color, 0.18); color: @warning_color; }
-.pill-off { background: alpha(currentColor, 0.10); opacity: 0.7; }
-.vt-suspect { background: alpha(@warning_color, 0.13); color: @warning_color; border-radius: 14px; padding: 8px 8px 8px 14px; }
-.vt-mlabel { font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; opacity: 0.55; }
-.vt-mvalue { font-size: 30px; font-weight: 800; font-feature-settings: 'tnum'; }
-.vt-title { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
-.vt-empty-icon { opacity: 0.35; }
-.vt-hbtn { padding: 0; min-height: 0; background: none; border: none; box-shadow: none; border-radius: 4px; }
-.vt-hbtn:hover label { opacity: 0.9; }
-.vt-sorted { opacity: 1; color: @vt_blue; }
-.vt-fold { min-width: 22px; min-height: 22px; padding: 0; opacity: 0.6; }
-.vt-fold:hover { opacity: 1; }
-.heat-warm { color: @warning_color; font-weight: 700; }
-.heat-hot { color: @destructive_color; font-weight: 800; }
-.vt-filter { padding: 4px 14px; min-height: 0; font-size: 12px; font-weight: 700; border-radius: 999px; background: alpha(currentColor, 0.08); }
-.vt-filter:checked { background: alpha(@vt_blue, 0.22); color: @vt_blue; }
-window, .background { background-color: @window_bg_color; color: @window_fg_color; }
-headerbar { background: @window_bg_color; color: @window_fg_color; box-shadow: none; border: none; min-height: 46px; }
-.vt-sidebar, .vt-sidebar headerbar { background: @vt_side; }
-.vt-dialog-body { opacity: 0.8; }
-.vt-dialog-btn { padding: 8px 14px; border-radius: 10px; font-weight: 600; }
-.vt-cardhead { padding: 14px 16px 10px 16px; }
-.chip-grey image, image.chip-grey { opacity: 1; }
-.vt-cellbar trough { min-width: 0; min-height: 4px; border-radius: 2px; background: alpha(currentColor, 0.10); }
-.vt-cellbar progress { min-height: 4px; border-radius: 2px; background: @vt_blue; }
-.vt-cellbar.heat-warm progress { background: @warning_color; }
-.vt-cellbar.heat-hot progress { background: @destructive_color; }
-.vt-res progressbar trough { min-height: 6px; border-radius: 3px; background: alpha(currentColor, 0.10); }
-.vt-res progressbar progress { min-height: 6px; border-radius: 3px; background-image: linear-gradient(to right, @vt_blue, @vt_teal); }
-.vt-mini { font-weight: 700; }
-.vt-mini.warn { color: @warning_color; }
-.vt-seg { padding: 2px 10px; min-height: 0; font-size: 11px; font-weight: 700; }
-.vt-search { background: alpha(currentColor, 0.07); color: @window_fg_color; border: none; box-shadow: none; outline: none; border-radius: 10px; min-height: 32px; }
-.vt-search:focus-within { background: alpha(currentColor, 0.10); box-shadow: 0 0 0 2px alpha(@vt_blue, 0.55); }
-.vt-search > image { color: alpha(@window_fg_color, 0.6); }
-.vt-search > text > placeholder { color: alpha(@window_fg_color, 0.5); }
-switch { background: alpha(currentColor, 0.18); border: none; box-shadow: none; }
-switch:checked { background: @accent_bg_color; }
-switch > slider { background: #FFFFFF; border: none; box-shadow: 0 1px 2px alpha(black, 0.3); }
-.vt-more { min-width: 28px; min-height: 28px; padding: 0; opacity: 0.65; }
-.vt-more:hover { opacity: 1; }
-.vt-mi { padding: 6px 12px; font-weight: 400; border-radius: 8px; }
-.vt-light .vt-card, .vt-light .vt-group { background: #FFFFFF; border-color: alpha(black, 0.07); box-shadow: 0 1px 2px alpha(black, 0.05), 0 6px 18px alpha(black, 0.04); }
-.vt-light .vt-gh { background: alpha(black, 0.022); }
-.vt-light .vt-syscard { background: #FFFFFF; border-color: alpha(black, 0.07); }
-.vt-light .chip-blue { color: #2563EB; }
-.vt-light .chip-teal { color: #0F8F80; }
-.vt-light .chip-violet { color: #6D4FE0; }
-.vt-light .chip-amber { color: #B45309; }
-.vt-light .chip-green { color: #15803D; }
-.vt-light .vt-go { color: #FFFFFF; }
-.vt-light .vt-nav row:selected { background: alpha(@vt_blue, 0.14); }
-";
-
-/// Vantage's own colours, so it looks the same on any desktop theme.
-const DARK: &str = "
-@define-color vt_blue #4C9BF5; @define-color vt_teal #2DD4BF; @define-color vt_side #0A0E18;
-@define-color window_bg_color #0F1421; @define-color window_fg_color #E7ECF5;
-@define-color view_bg_color #0F1421; @define-color view_fg_color #E7ECF5;
-@define-color headerbar_bg_color #0F1421; @define-color headerbar_fg_color #E7ECF5; @define-color headerbar_backdrop_color #0F1421;
-@define-color headerbar_shade_color rgba(0,0,0,0.3); @define-color headerbar_border_color #E7ECF5;
-@define-color sidebar_bg_color #0A0E18; @define-color sidebar_fg_color #E7ECF5; @define-color sidebar_backdrop_color #0A0E18; @define-color sidebar_shade_color rgba(0,0,0,0.3);
-@define-color card_bg_color rgba(255,255,255,0.05); @define-color card_fg_color #E7ECF5;
-@define-color popover_bg_color #1B2233; @define-color popover_fg_color #E7ECF5;
-@define-color dialog_bg_color #171D2C; @define-color dialog_fg_color #E7ECF5;
-@define-color accent_bg_color #3B82F6; @define-color accent_fg_color #FFFFFF; @define-color accent_color #7FB2FF;
-@define-color destructive_color #FF8080; @define-color destructive_bg_color #E5484D; @define-color destructive_fg_color #FFFFFF;
-@define-color success_color #4ADE80; @define-color warning_color #F5B041; @define-color error_color #FF8080;
-";
-const LIGHT: &str = "
-@define-color vt_blue #2563EB; @define-color vt_teal #0D9488; @define-color vt_side #E8ECF3;
-@define-color window_bg_color #F3F5F9; @define-color window_fg_color #131926;
-@define-color view_bg_color #F3F5F9; @define-color view_fg_color #131926;
-@define-color headerbar_bg_color #F3F5F9; @define-color headerbar_fg_color #131926; @define-color headerbar_backdrop_color #F3F5F9;
-@define-color headerbar_shade_color rgba(0,0,0,0.08); @define-color headerbar_border_color #131926;
-@define-color sidebar_bg_color #E8ECF3; @define-color sidebar_fg_color #131926; @define-color sidebar_backdrop_color #E8ECF3; @define-color sidebar_shade_color rgba(0,0,0,0.07);
-@define-color card_bg_color #FFFFFF; @define-color card_fg_color #131926;
-@define-color popover_bg_color #FFFFFF; @define-color popover_fg_color #131926;
-@define-color dialog_bg_color #FAFBFD; @define-color dialog_fg_color #131926;
-@define-color accent_bg_color #2563EB; @define-color accent_fg_color #FFFFFF; @define-color accent_color #1D4ED8;
-@define-color destructive_color #D12F3C; @define-color destructive_bg_color #D12F3C; @define-color destructive_fg_color #FFFFFF;
-@define-color success_color #15803D; @define-color warning_color #B45309; @define-color error_color #D12F3C;
-";
 
 fn theme_file() -> std::path::PathBuf {
     std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config/vantage/theme")
@@ -312,23 +184,21 @@ fn main_cols() -> Vec<Col> {
 }
 
 /// Leading icon for rows of the main tables, from the Type column.
-fn icon_main(cols: &[String]) -> (&'static str, &'static str) {
+fn icon_main(cols: &[String]) -> &'static str {
     match cols.first().map(String::as_str) {
-        Some("Dev server") => ("utilities-terminal-symbolic", "chip-blue"),
-        Some("Container") | Some("Compose") => ("package-x-generic-symbolic", "chip-teal"),
-        Some("App") => ("application-x-executable-symbolic", "chip-violet"),
-        None => ("folder-symbolic", "chip-grey"),
-        _ => ("emblem-system-symbolic", "chip-grey"),
+        Some("Dev server") => "utilities-terminal-symbolic",
+        Some("Container") | Some("Compose") => "package-x-generic-symbolic",
+        Some("App") => "application-x-executable-symbolic",
+        None => "folder-symbolic",
+        _ => "emblem-system-symbolic",
     }
 }
 
 /// A metric card: small label, big value, and a slot underneath for a sparkline or caption.
-fn metric(title: &str, icon: &str, chip: &str, extra: &impl IsA<gtk::Widget>) -> (gtk::Box, gtk::Label) {
+/// One summary card: a plain label, one large number, one line of detail.
+fn metric(title: &str, extra: &impl IsA<gtk::Widget>) -> (gtk::Box, gtk::Label) {
     let v = gtk::Label::builder().xalign(0.0).label("-").ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["vt-mvalue"]).build();
     let t = gtk::Label::builder().xalign(0.0).label(title).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["vt-mlabel"]).build();
-    let top = gtk::Box::builder().spacing(10).build();
-    top.append(&gtk::Image::builder().icon_name(icon).pixel_size(15).width_request(32).height_request(32).css_classes(["vt-chip", chip]).build());
-    top.append(&t);
     let inner = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(6)
@@ -338,7 +208,7 @@ fn metric(title: &str, icon: &str, chip: &str, extra: &impl IsA<gtk::Widget>) ->
         .margin_start(18)
         .margin_end(18)
         .build();
-    inner.append(&top);
+    inner.append(&t);
     v.set_margin_top(6);
     inner.append(&v);
     inner.append(extra);
@@ -414,12 +284,13 @@ fn draw_cores(a: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: f64, s:
     for (i, v) in s.cores.iter().enumerate() {
         let x = i as f64 * (bw + gap);
         cr.set_source_rgba(fg.red() as f64, fg.green() as f64, fg.blue() as f64, 0.09);
-        rounded(cr, x, 0.0, bw, h, 3.0);
+        rounded(cr, x, 0.0, bw, h, 2.0);
         let _ = cr.fill();
         let fh = (h * (*v as f64 / 100.0)).max(2.0);
-        let (r, g, b) = if *v >= 90.0 { (0.94, 0.33, 0.33) } else if *v >= 70.0 { (0.96, 0.69, 0.25) } else { (0.30, 0.61, 0.96) };
+        let p = theme::current();
+        let (r, g, b) = if *v >= 90.0 { p.danger } else if *v >= 70.0 { p.warn } else { p.accent }.f();
         cr.set_source_rgba(r, g, b, 1.0);
-        rounded(cr, x, h - fh, bw, fh, 3.0);
+        rounded(cr, x, h - fh, bw, fh, 2.0);
         let _ = cr.fill();
     }
 }
@@ -456,7 +327,7 @@ fn frame(children: &[&gtk::Widget]) -> (gtk::ScrolledWindow, gtk::Box) {
 fn build_ui(app: &adw::Application) {
     let opts = OPTS.get();
     let provider = gtk::CssProvider::new();
-    compat::load_css(&provider, CSS);
+    compat::load_css(&provider, theme::CSS);
     if let Some(display) = gdk::Display::default() {
         gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
     }
@@ -469,7 +340,8 @@ fn build_ui(app: &adw::Application) {
     let style = adw::StyleManager::default();
     style.set_color_scheme(scheme(&pref));
     let palette = gtk::CssProvider::new();
-    compat::load_css(&palette, if style.is_dark() { DARK } else { LIGHT });
+    theme::set_dark(style.is_dark());
+    compat::load_css(&palette, &theme::define_colors(theme::current()));
     if let Some(display) = gdk::Display::default() {
         gtk::style_context_add_provider_for_display(&display, &palette, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
     }
@@ -480,14 +352,14 @@ fn build_ui(app: &adw::Application) {
     let t_ports = Table::new(
         "Process",
         vec![num("Port", 56), when(col("Bind", 108), Show::NotNarrow), col("Project", 124), when(num("PID", 64), Show::NotNarrow)],
-        |_| ("network-wired-symbolic", "chip-amber"),
+        |_| "network-wired-symbolic",
     );
     let t_svc = Table::new(
         "Service",
         vec![when(col("Starts", 96), Show::NotNarrow), bar("CPU", 48), bar("Memory", 76), when(num("Tasks", 52), Show::NotNarrow)],
-        |_| ("emblem-system-symbolic", "chip-grey"),
+        |_| "emblem-system-symbolic",
     );
-    let t_susp = Table::new("Name", vec![num("Running for", 96), bar("Avg CPU", 72), bar("Memory", 76)], |_| ("dialog-warning-symbolic", "chip-amber"));
+    let t_susp = Table::new("Name", vec![num("Running for", 96), bar("Avg CPU", 72), bar("Memory", 76)], |_| "dialog-warning-symbolic");
 
     let history = Rc::new(RefCell::new(History::load()));
     let (hist_page, redraw_history) = history::build(history.clone());
@@ -496,20 +368,20 @@ fn build_ui(app: &adw::Application) {
     // one large chart with a resource panel beside it, then a single table card.
     let sys = Rc::new(RefCell::new(sys::Sys::default()));
     let mut mini = Vec::new();
-    let mut kpi = |title: &str, icon: &str, chip: &str| {
+    let mut kpi = |title: &str| {
         let sub = gtk::Label::builder()
             .xalign(0.0)
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .css_classes(["caption", "dim-label", "vt-num"])
             .build();
-        let (card, value) = metric(title, icon, chip, &sub);
+        let (card, value) = metric(title, &sub);
         mini.push(sub);
         (card, value)
     };
-    let (c_cpu, cpu) = kpi("CPU", "power-profile-performance-symbolic", "chip-blue");
-    let (c_mem, mem) = kpi("Memory", "drive-harddisk-solidstate-symbolic", "chip-teal");
-    let (c_things, things) = kpi("Running", "media-playback-start-symbolic", "chip-green");
-    let (c_ports, ports) = kpi("Open ports", "network-wired-symbolic", "chip-violet");
+    let (c_cpu, cpu) = kpi("CPU");
+    let (c_mem, mem) = kpi("Memory");
+    let (c_things, things) = kpi("Running");
+    let (c_ports, ports) = kpi("Open ports");
     let cards_grid = gtk::Grid::builder().column_spacing(14).row_spacing(14).column_homogeneous(true).build();
     let cards = vec![c_cpu, c_mem, c_things, c_ports];
     place_cards(&cards_grid, &cards, false);
@@ -536,7 +408,6 @@ fn build_ui(app: &adw::Application) {
         chart.set_draw_func(move |a, cr, w, hh| history::draw_dual(a, cr, w as f64, hh as f64, &h.borrow(), r.get()));
     }
     let legend = gtk::Label::builder().xalign(0.0).hexpand(true).use_markup(true).css_classes(["caption"]).build();
-    legend.set_markup("<span foreground='#4C9BF5'>●</span> CPU      <span foreground='#2DD4BF'>●</span> Memory");
     let chart_seg = gtk::Box::builder().css_classes(["linked"]).valign(gtk::Align::Center).build();
     let mut first_seg: Option<gtk::ToggleButton> = None;
     for (label, secs) in [("5 min", 300u64), ("1 hour", 3600), ("6 hours", 21_600)] {
@@ -667,41 +538,41 @@ fn build_ui(app: &adw::Application) {
     let mut page_kpis: Vec<PageKpi> = Vec::new();
     for ((name, title, sub), t) in heads.iter().zip(tables) {
         let head = page_head(title, sub);
-        let spec: Option<(&str, [(&str, &str, &str); 4])> = match *name {
+        let spec: Option<(&str, [&str; 4])> = match *name {
             "projects" => Some((
                 "All projects",
                 [
-                    ("Projects", "folder-symbolic", "chip-blue"),
-                    ("Running", "media-playback-start-symbolic", "chip-green"),
-                    ("Stopped", "media-playback-stop-symbolic", "chip-grey"),
-                    ("Runnable parts", "utilities-terminal-symbolic", "chip-violet"),
+                    "Projects",
+                    "Running",
+                    "Stopped",
+                    "Runnable parts",
                 ],
             )),
             "containers" => Some((
                 "All containers",
                 [
-                    ("Containers", "package-x-generic-symbolic", "chip-teal"),
-                    ("Running", "media-playback-start-symbolic", "chip-green"),
-                    ("Stopped", "media-playback-stop-symbolic", "chip-grey"),
-                    ("Memory", "drive-harddisk-solidstate-symbolic", "chip-blue"),
+                    "Containers",
+                    "Running",
+                    "Stopped",
+                    "Memory",
                 ],
             )),
             "ports" => Some((
                 "Listening ports",
                 [
-                    ("Open ports", "network-wired-symbolic", "chip-violet"),
-                    ("Yours", "utilities-terminal-symbolic", "chip-blue"),
-                    ("System", "emblem-system-symbolic", "chip-grey"),
-                    ("Exposed", "dialog-warning-symbolic", "chip-amber"),
+                    "Open ports",
+                    "Yours",
+                    "System",
+                    "Exposed",
                 ],
             )),
             "services" => Some((
                 "System services",
                 [
-                    ("Services", "emblem-system-symbolic", "chip-grey"),
-                    ("Memory", "drive-harddisk-solidstate-symbolic", "chip-teal"),
-                    ("Start at boot", "media-playback-start-symbolic", "chip-green"),
-                    ("CPU", "power-profile-performance-symbolic", "chip-blue"),
+                    "Services",
+                    "Memory",
+                    "Start at boot",
+                    "CPU",
                 ],
             )),
             _ => None,
@@ -712,13 +583,13 @@ fn build_ui(app: &adw::Application) {
             let grid = gtk::Grid::builder().column_spacing(14).row_spacing(14).column_homogeneous(true).margin_bottom(14).build();
             let mut cards = Vec::new();
             let mut labels = Vec::new();
-            for (t, icon, chip) in defs {
+            for t in defs {
                 let subl = gtk::Label::builder()
                     .xalign(0.0)
                     .ellipsize(gtk::pango::EllipsizeMode::End)
                     .css_classes(["caption", "dim-label", "vt-num"])
                     .build();
-                let (card, value) = metric(t, icon, chip, &subl);
+                let (card, value) = metric(t, &subl);
                 cards.push(card);
                 labels.push((value, subl));
             }
@@ -960,14 +831,16 @@ fn build_ui(app: &adw::Application) {
     // Keep the palette and the light/dark class in step with the chosen theme.
     {
         let sync = {
-            let (palette, win) = (palette.clone(), window.clone());
+            let (palette, win, legend) = (palette.clone(), window.clone(), legend.clone());
             move |sm: &adw::StyleManager| {
-                compat::load_css(&palette, if sm.is_dark() { DARK } else { LIGHT });
-                if sm.is_dark() {
-                    win.remove_css_class("vt-light");
-                } else {
-                    win.add_css_class("vt-light");
-                }
+                theme::set_dark(sm.is_dark());
+                let p = theme::current();
+                compat::load_css(&palette, &theme::define_colors(p));
+                legend.set_markup(&format!(
+                    "<span foreground='{}'>\u{25CF}</span> CPU      <span foreground='{}'>\u{25CF}</span> Memory",
+                    p.accent.hex(),
+                    p.mute.hex()
+                ));
                 win.queue_draw();
             }
         };

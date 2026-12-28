@@ -10,6 +10,7 @@ mod projects;
 mod services;
 mod sys;
 mod table;
+mod theme;
 
 use collect::{fmt_dur, fmt_kb, Collector};
 
