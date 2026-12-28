@@ -33,14 +33,24 @@ pub struct DockerState {
     pub containers: Vec<Container>,
 }
 
+/// The largest answer accepted. A list of thousands of containers is well under this; more
+/// means the other end is not behaving, and reading on would only use memory.
+const MAX_REPLY: u64 = 16 * 1024 * 1024;
+
 fn request(method: &str, path: &str) -> Result<(u16, Vec<u8>), std::io::Error> {
+    request_within(method, path, 8)
+}
+
+/// `request` with the read timeout in seconds. Stopping a container can take Docker 10 s,
+/// so actions wait longer than queries.
+fn request_within(method: &str, path: &str, secs: u64) -> Result<(u16, Vec<u8>), std::io::Error> {
     let mut s = UnixStream::connect(SOCK)?;
-    s.set_read_timeout(Some(Duration::from_secs(8)))?;
+    s.set_read_timeout(Some(Duration::from_secs(secs)))?;
     s.set_write_timeout(Some(Duration::from_secs(3)))?;
     let req = format!("{method} {path} HTTP/1.1\r\nHost: docker\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
     s.write_all(req.as_bytes())?;
     let mut buf = Vec::new();
-    s.read_to_end(&mut buf)?;
+    s.take(MAX_REPLY).read_to_end(&mut buf)?;
     parse_response(&buf)
 }
 
@@ -53,7 +63,8 @@ fn parse_response(buf: &[u8]) -> Result<(u16, Vec<u8>), std::io::Error> {
     let head = String::from_utf8_lossy(&buf[..split]).to_lowercase();
     let status: u16 = head.split_whitespace().nth(1).and_then(|c| c.parse().ok()).unwrap_or(0);
     let body = &buf[split + 4..];
-    let body = if head.contains("transfer-encoding: chunked") { dechunk(body) } else { body.to_vec() };
+    let chunked = head.lines().any(|l| l.split_once(':').is_some_and(|(k, v)| k.trim() == "transfer-encoding" && v.contains("chunked")));
+    let body = if chunked { dechunk(body) } else { body.to_vec() };
     Ok((status, body))
 }
 
@@ -146,7 +157,7 @@ fn parse_containers(body: &[u8]) -> Option<Vec<Container>> {
         let name = c["Names"][0].as_str().unwrap_or_default().trim_start_matches('/').to_string();
         let mut ports: Vec<u16> = c["Ports"]
             .as_array()
-            .map(|a| a.iter().filter_map(|p| p["PublicPort"].as_u64()).map(|p| p as u16).collect())
+            .map(|a| a.iter().filter_map(|p| p["PublicPort"].as_u64()).filter_map(|p| u16::try_from(p).ok()).collect())
             .unwrap_or_default();
         ports.sort_unstable();
         ports.dedup();
@@ -191,6 +202,10 @@ pub fn parse_usage_usec(text: &str) -> Option<u64> {
 }
 
 fn action_path(id: &str, verb: &str) -> String {
+    // The id goes into the request line, so it must be a plain Docker id or name. Anything
+    // else is replaced by a name Docker will not know, and its "no such container" is shown.
+    let plain = !id.is_empty() && !id.contains("..") && id.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c));
+    let id = if plain { id } else { "invalid-id" };
     if verb == "stop" {
         format!("/containers/{id}/stop?t=10")
     } else {
@@ -200,7 +215,7 @@ fn action_path(id: &str, verb: &str) -> String {
 
 /// verb is "start" or "stop".
 pub fn action(id: &str, verb: &str) -> Result<(), String> {
-    match request("POST", &action_path(id, verb)) {
+    match request_within("POST", &action_path(id, verb), 20) {
         Ok((204, _)) | Ok((304, _)) => Ok(()),
         Ok((code, body)) => Err(format!("Docker said {code}: {}", String::from_utf8_lossy(&body).trim())),
         Err(e) => Err(friendly_error(&e)),
@@ -294,7 +309,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "GAP docker.rs:51: looks for the exact text 'transfer-encoding: chunked'; a header written without the space is not decoded (Docker always writes the space today)"]
     fn response_chunked_header_without_space() {
         let raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding:chunked\r\n\r\n2\r\n[]\r\n0\r\n\r\n";
         assert_eq!(parse_response(raw).unwrap().1, b"[]");
@@ -362,7 +376,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG docker.rs:108: 'p as u16' wraps a port number above 65535 into a different, valid-looking port"]
     fn containers_port_out_of_range_is_dropped() {
         let v = parse_containers(br#"[{"Id":"x","State":"running","Ports":[{"PublicPort":70000},{"PublicPort":443}]}]"#).unwrap();
         assert_eq!(v[0].ports, vec![443]);
@@ -409,7 +422,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "GAP docker.rs:178: the container id goes into the request line unchecked; an id with a space or line break would change the request (ids come from Docker itself today)"]
     fn action_path_rejects_ids_that_are_not_plain() {
         for bad in ["a b", "a\r\nX-Injected: 1", "../../version?", ""] {
             let p = action_path(bad, "start");

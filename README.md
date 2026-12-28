@@ -274,7 +274,8 @@ Vantage reads what the kernel already publishes and does not install anything th
 | Containers | Docker Engine API over `/var/run/docker.sock` |
 | Services | `systemctl` |
 
-It refreshes every 3 seconds while the window is visible and does nothing when it is hidden.
+It refreshes every 3 seconds while its window is open. Once a minute it also runs `df` for
+disk use. A minimised window still counts as open today, so it keeps refreshing.
 The design is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Privacy and permissions
@@ -288,7 +289,7 @@ See [SECURITY.md](SECURITY.md) for how to report a problem.
 
 ## Known limitations
 
-This is an early 0.1 release. Being straightforward about its state:
+This is an early release (0.2). Being straightforward about its state:
 
 - It has been used on **one real desktop** (Zorin OS 18.2, GNOME 46, Wayland). The other releases are verified by installing and rendering in containers, which does not cover a real desktop session.
 - Start, stop and restart of **Docker containers**, and stopping **system services**, have had little real-world testing.
@@ -302,7 +303,7 @@ Bug reports are welcome: [open an issue](https://github.com/mayank-sarathe/vanta
 
 ## Roadmap
 
-The 0.1 releases are early. The plan towards 1.0, in short:
+The 0.x releases are early. The plan towards 1.0, in short:
 
 | Version | Focus |
 |---|---|

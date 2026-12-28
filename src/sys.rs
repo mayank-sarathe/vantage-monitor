@@ -78,7 +78,10 @@ fn fill_mem(s: &mut Sys, mem: &str) {
             .unwrap_or(0)
     };
     s.total_kb = get("MemTotal:");
-    let avail = get("MemAvailable:");
+    // Without a MemAvailable line (a cut-short read), estimate it from free plus cache
+    // rather than reporting every byte as used.
+    let has_avail = mem.lines().any(|l| l.starts_with("MemAvailable:"));
+    let avail = if has_avail { get("MemAvailable:") } else { (get("MemFree:") + get("Cached:") + get("Buffers:")).min(get("MemTotal:")) };
     s.used_kb = s.total_kb.saturating_sub(avail);
     s.cache_kb = (get("Cached:") + get("Buffers:") + get("SReclaimable:")).min(avail);
     s.free_kb = avail.saturating_sub(s.cache_kb);
@@ -115,10 +118,9 @@ impl Sampler {
 
         // Disk use changes slowly, so ask only once a minute.
         if self.tick % 20 == 0 {
-            if let Ok(out) = std::process::Command::new("df").args(["-Pk", "/"]).output() {
-                if let Some(d) = parse_df(&String::from_utf8_lossy(&out.stdout)) {
-                    self.disk = d;
-                }
+            // Cut off after two seconds: a stuck mount must not freeze the window.
+            if let Some(d) = crate::collect::run_limited("df", &["-Pk", "/"], 2).and_then(|t| parse_df(&t)) {
+                self.disk = d;
             }
         }
         self.tick = self.tick.wrapping_add(1);
@@ -218,7 +220,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG sys.rs:73: with no MemAvailable line (file unreadable or cut short) all memory is reported as used instead of unknown"]
     fn memory_without_available_is_not_reported_as_full() {
         let mut s = Sys::default();
         fill_mem(&mut s, "MemTotal: 16000000 kB\nMemFree: 8000000 kB\n");

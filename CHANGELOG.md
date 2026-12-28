@@ -3,6 +3,38 @@
 All notable changes to Vantage are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- Unit tests for the parsers and pure logic, run by `make test` and on every pull request.
+- `--help` and `--version`.
+- One file for colours (`src/theme.rs`) shared by the stylesheet and the charts.
+
+### Changed
+- Flat surfaces: no gradients, card shadows or coloured icon tiles. Stop buttons stay neutral
+  until the pointer is on them.
+- Secondary text, selected buttons, switches and the focus ring now meet contrast guidelines
+  in both themes.
+- Charts leave a gap where nothing was recorded instead of drawing a line across it.
+- Before the first reading, figures show a dash instead of 0.
+- An unknown option, a missing value or an impossible `--size` is now an error with a
+  message. A screenshot that cannot be written exits with a failure code.
+
+### Fixed
+- Loopback addresses written as IPv6 (`::ffff:127.0.0.1`) were labelled "Open to network".
+- "Copy command" did not quote the folder name, so a crafted folder name could run a command
+  when the copied text was pasted into a terminal.
+- A history file with a future date stopped all further recording; impossible values in it
+  (NaN, infinity) were shown as measurements.
+- Starting Vantage a second time built a second hidden window and doubled the sampling.
+- A `package.json` that was a pipe or a link to an endless device froze the background
+  sampler or exhausted memory; one starting with a byte-order mark was ignored.
+- A hung `systemctl` or `df` could stall the window or hold back Docker results.
+- Every launch recorded a false 0% CPU sample.
+- Programs such as "nextcloud" or "phpstorm" were classed as dev servers.
+- A process with non-UTF-8 bytes in its name was left out of every total.
+- A Stop button could keep pointing at an old process id after a dev server restarted.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

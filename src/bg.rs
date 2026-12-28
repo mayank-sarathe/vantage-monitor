@@ -27,15 +27,17 @@ pub fn start(active: Arc<AtomicBool>) -> Arc<Mutex<Bg>> {
         let mut tick: u64 = 0;
         loop {
             if tick == 0 || active.load(Ordering::Relaxed) {
+                // Publish each source as soon as it answers, so a slow or hung one (systemctl
+                // on a busy bus) cannot hold back the others.
                 let d = dk.sample();
-                let s = sv.sample();
-                let p = if tick % 10 == 0 { Some(projects::discover()) } else { None };
-                let mut g = out.lock().unwrap();
-                g.docker = d;
-                g.services = s;
-                if let Some(p) = p {
-                    g.projects = p;
+                out.lock().unwrap().docker = d;
+                if tick % 10 == 0 {
+                    let p = projects::discover();
+                    out.lock().unwrap().projects = p;
                 }
+                let s = sv.sample();
+                let mut g = out.lock().unwrap();
+                g.services = s;
                 g.ready = true;
             }
             tick += 1;

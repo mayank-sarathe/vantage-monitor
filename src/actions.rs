@@ -23,7 +23,10 @@ pub struct Ctx {
 
 impl Ctx {
     pub fn toast(&self, msg: &str) {
-        self.toasts.add_toast(adw::Toast::new(msg));
+        // A toast title is read as markup, and names and error text come from outside:
+        // escape them, and keep the message to a readable length.
+        let short: String = if msg.chars().count() > 200 { msg.chars().take(197).chain("...".chars()).collect() } else { msg.to_string() };
+        self.toasts.add_toast(adw::Toast::new(&gtk::glib::markup_escape_text(&short)));
     }
 
     /// Shows errors reported by worker threads. Called from the refresh timer.
@@ -89,11 +92,16 @@ pub fn restart_container(ctx: &Rc<Ctx>, id: &str, name: &str) {
 }
 
 fn do_stop(ctx: &Rc<Ctx>, targets: &[Target], force: bool) {
+    let mut failed = 0;
     for t in targets {
         match t {
             Target::Pid(p) => {
                 let list: Vec<String> = process_tree(*p).iter().map(|x| x.to_string()).collect();
-                let _ = Command::new("kill").arg(if force { "-KILL" } else { "-TERM" }).args(list).status();
+                let ok = Command::new("kill").arg(if force { "-KILL" } else { "-TERM" }).args(list).status().map(|s| s.success()).unwrap_or(false);
+                // Say so when the signal did not go through (already gone, or not yours).
+                if !ok {
+                    failed += 1;
+                }
             }
             Target::Container(id) => {
                 let id = id.clone();
@@ -106,7 +114,11 @@ fn do_stop(ctx: &Rc<Ctx>, targets: &[Target], force: bool) {
             }
         }
     }
-    ctx.toast(if force { "Force stopping…" } else { "Stopping…" });
+    if failed > 0 {
+        ctx.toast("Could not signal the process. It may already have stopped, or belong to another user.");
+    } else {
+        ctx.toast(if force { "Force stopping…" } else { "Stopping…" });
+    }
     poke_soon(ctx);
 }
 
@@ -136,6 +148,14 @@ pub fn run_specs(ctx: &Rc<Ctx>, project: &str, specs: Vec<Spec>) {
     poke_soon(ctx);
 }
 
+/// A systemd service name as systemd itself allows it. Anything else is never passed to root.
+fn unit_name_ok(unit: &str) -> bool {
+    unit.ends_with(".service")
+        && unit.len() <= 255
+        && !unit.starts_with('-')
+        && unit.chars().all(|c| c.is_ascii_alphanumeric() || "@_.:-\\".contains(c))
+}
+
 /// Stops a system service through polkit, so you see the system's own password prompt.
 pub fn service_dialog(ctx: &Rc<Ctx>, unit: &str) {
     let c2 = ctx.clone();
@@ -147,15 +167,18 @@ pub fn service_dialog(ctx: &Rc<Ctx>, unit: &str) {
         &[("cancel", "Cancel", Tone::Plain), ("stop", "Stop now", Tone::Danger), ("disable", "Stop and don't start at boot", Tone::Danger)],
         move |r| {
             let args: Vec<&str> = match r {
-                "stop" => vec!["systemctl", "stop"],
-                "disable" => vec!["systemctl", "disable", "--now"],
+                "stop" => vec!["stop", "--"],
+                "disable" => vec!["disable", "--now", "--"],
                 _ => return,
             };
             let args: Vec<String> = args.into_iter().map(String::from).chain([unit.clone()]).collect();
             let errs = c2.errors.clone();
             let u = unit.clone();
             thread::spawn(move || {
-                let ok = Command::new("pkexec").args(&args).status().map(|s| s.success()).unwrap_or(false);
+                // Root runs exactly one fixed program on one checked unit name: a full path so
+                // PATH cannot redirect it, and "--" so the name can never be read as an option.
+                let ok = unit_name_ok(&u)
+                    && Command::new("pkexec").arg("/usr/bin/systemctl").args(&args).status().map(|s| s.success()).unwrap_or(false);
                 if !ok {
                     errs.lock().unwrap().push(format!("{u} was not changed (cancelled or not allowed)."));
                 }
@@ -184,7 +207,7 @@ pub fn process_tree(pid: u32) -> Vec<u32> {
     let cwd = fs::read_link(format!("/proc/{pid}/cwd")).ok();
     let mut cur = pid;
     for _ in 0..4 {
-        let Some(pp) = fs::read_to_string(format!("/proc/{cur}/stat")).ok().and_then(|s| ppid_of(&s)) else { break };
+        let Some(pp) = crate::collect::read_lossy(&format!("/proc/{cur}/stat")).and_then(|s| ppid_of(&s)) else { break };
         if pp <= 1 {
             break;
         }
@@ -336,5 +359,15 @@ mod tests {
         assert_eq!(t.lines().count(), 3);
         assert!(t.starts_with("ok\n"));
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn unit_names_passed_to_root_are_checked() {
+        for ok in ["cron.service", "user@1000.service", "systemd-timesyncd.service", "dbus-org.freedesktop.x.service", "a\\x2db.service"] {
+            assert!(unit_name_ok(ok), "{ok}");
+        }
+        for bad in ["", "cron", "-rf.service", "--now.service", "a b.service", "a;reboot.service", "../x.service", "a\nb.service", "cron.timer"] {
+            assert!(!unit_name_ok(bad), "{bad:?}");
+        }
     }
 }

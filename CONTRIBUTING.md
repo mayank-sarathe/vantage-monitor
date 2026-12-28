@@ -18,6 +18,7 @@ See [docs/INSTALL.md](docs/INSTALL.md) for dependencies, then:
 
 ```bash
 make
+make test
 ```
 
 ```bash

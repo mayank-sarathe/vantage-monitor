@@ -4,11 +4,16 @@
  * palette alone, so there are no per-theme rules here. Surfaces are flat with a hairline:
  * nothing fades from one colour to another, and cards cast no shadow.
  *
- * Type scale (px): 11 micro, 12 caption, 13 label, 14 body, 15 subtitle, 17 title, 24 headline.
- * Weights: 400, 600, 700. Radius: 2 bars, 4 small, 8 controls, 16 cards, 999 pills.
+ * Type scale (px): 11 micro, 12 caption, 14 body, 15 subtitle, 17 title, 24 headline.
+ * Weights: 400, 600, 700. Radius: 2 bars, 4 small, 8 controls, 12 banner, 16 cards, 999 pills.
  */
 
 /* Base */
+/* Secondary text: the muted ink at full strength. The toolkit's default dims the main ink to
+   55%, which falls to 3.6:1 on the light canvas; this is 6.3:1 or better in both themes. */
+.dim-label { opacity: 1; color: @vt_mute; }
+/* One visible focus ring on every control, in both themes. */
+button:focus-visible, togglebutton:focus-visible, switch:focus-visible, row:focus-visible, entry:focus-within { outline: 2px solid @vt_accent; outline-offset: 2px; }
 window, .background { background-color: @vt_canvas; color: @vt_ink; }
 headerbar { background: @vt_canvas; color: @vt_ink; box-shadow: none; border: none; min-height: 46px; }
 .vt-sidebar, .vt-sidebar headerbar { background: @vt_canvas; }
@@ -46,7 +51,7 @@ headerbar { background: @vt_canvas; color: @vt_ink; box-shadow: none; border: no
 .vt-row:hover { background: alpha(currentColor, 0.04); }
 .vt-name { font-weight: 600; }
 .vt-chip { color: @vt_mute; }
-.vt-empty-icon { color: @vt_mute; opacity: 0.6; }
+.vt-empty-icon { color: @vt_mute; }
 
 /* Numbers and titles */
 .vt-mvalue { font-size: 24px; font-weight: 700; letter-spacing: -0.4px; font-feature-settings: 'tnum'; }
@@ -64,15 +69,15 @@ headerbar { background: @vt_canvas; color: @vt_ink; box-shadow: none; border: no
 .vt-cellbar.heat-hot progress { background: @vt_danger; }
 
 /* Buttons. Stop stays quiet until the pointer is on it, so a healthy page is not red. */
-.vt-btn { padding: 4px 14px; min-height: 0; font-size: 12px; font-weight: 600; border-radius: 8px; }
+.vt-btn { padding: 4px 14px; min-height: 28px; font-size: 12px; font-weight: 600; border-radius: 8px; }
 .vt-danger { color: @vt_ink; background: @vt_pill; }
-.vt-danger:hover, .vt-danger:focus-visible { color: @vt_danger; background: alpha(@vt_danger, 0.14); }
+.vt-danger:hover, .vt-danger:focus-visible { color: @destructive_fg_color; background: @vt_danger; }
 .vt-go { color: @vt_on_accent; background: @vt_accent; }
 .vt-go:hover { background: shade(@vt_accent, 1.08); }
-.vt-hbtn { padding: 0; min-height: 0; background: none; border: none; box-shadow: none; border-radius: 4px; }
+.vt-hbtn { padding: 0; min-height: 24px; background: none; border: none; box-shadow: none; border-radius: 4px; }
 .vt-hbtn:hover label { color: @vt_ink; }
 .vt-sorted { color: @vt_accent; }
-.vt-fold { min-width: 22px; min-height: 22px; padding: 0; color: @vt_mute; }
+.vt-fold { min-width: 28px; min-height: 28px; padding: 0; color: @vt_mute; }
 .vt-fold:hover { color: @vt_ink; }
 .vt-more { min-width: 28px; min-height: 28px; padding: 0; color: @vt_mute; }
 .vt-more:hover { color: @vt_ink; }
@@ -81,10 +86,11 @@ headerbar { background: @vt_canvas; color: @vt_ink; box-shadow: none; border: no
 .vt-dialog-btn { padding: 8px 14px; border-radius: 8px; font-weight: 600; }
 
 /* Selectable controls share one look: tinted with the accent when chosen */
-.vt-filter, .vt-seg { min-height: 0; font-weight: 600; background: @vt_pill; color: @vt_mute; }
+.vt-filter, .vt-seg { min-height: 28px; font-weight: 600; background: @vt_pill; color: @vt_mute; }
 .vt-filter { padding: 4px 14px; font-size: 12px; border-radius: 999px; }
 .vt-seg { padding: 3px 10px; font-size: 11px; }
-.vt-filter:checked, .vt-seg:checked { background: @vt_select; color: @vt_accent; }
+/* Filled, so the chosen one differs by tone as well as hue (5.6:1 light, 7.3:1 dark). */
+.vt-filter:checked, .vt-seg:checked { background: @vt_accent; color: @vt_on_accent; }
 
 /* Status words */
 .vt-pill { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; }
@@ -96,7 +102,8 @@ headerbar { background: @vt_canvas; color: @vt_ink; box-shadow: none; border: no
 /* Search and switches */
 .vt-search { background: @vt_pill; color: @vt_ink; border: none; box-shadow: none; outline: none; border-radius: 8px; min-height: 32px; }
 .vt-search:focus-within { box-shadow: 0 0 0 2px @vt_accent; }
-.vt-search > image, .vt-search > text > placeholder { color: @vt_mute; }
-switch { background: alpha(currentColor, 0.18); border: none; box-shadow: none; }
+.vt-search > image, .vt-search > text > placeholder { color: @vt_mute; opacity: 1; }
+switch { background: @vt_mute; border: none; box-shadow: none; }
 switch:checked { background: @vt_accent; }
-switch > slider { background: white; border: none; box-shadow: 0 1px 2px alpha(black, 0.3); }
+switch > slider { background: @vt_surface; border: none; box-shadow: none; }
+switch:checked > slider { background: @vt_on_accent; }

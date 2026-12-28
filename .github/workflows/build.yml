@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# The token can read the code and nothing else.
+permissions:
+  contents: read
+
 jobs:
   # Build on the oldest supported release so the binary runs on all newer ones.
   build:

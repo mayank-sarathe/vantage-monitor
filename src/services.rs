@@ -4,7 +4,6 @@
 use crate::docker::read_usage_usec;
 use std::collections::HashMap;
 use std::fs;
-use std::process::Command;
 use std::time::Instant;
 
 #[derive(Clone, Default)]
@@ -69,17 +68,12 @@ impl Sampler {
             }
         }
         self.meta_at = Some(Instant::now());
-        if let Ok(o) = Command::new("systemctl")
-            .args(["list-units", "--type=service", "--state=running", "--no-legend", "--plain", "--no-pager"])
-            .output()
-        {
-            self.desc = parse_units(&String::from_utf8_lossy(&o.stdout));
+        // Each call is cut off after a few seconds: systemctl can hang on a busy system bus.
+        if let Some(text) = crate::collect::run_limited("systemctl", &["list-units", "--type=service", "--state=running", "--no-legend", "--plain", "--no-pager"], 6) {
+            self.desc = parse_units(&text);
         }
-        if let Ok(o) = Command::new("systemctl")
-            .args(["list-unit-files", "--type=service", "--no-legend", "--plain", "--no-pager"])
-            .output()
-        {
-            self.boot = parse_unit_files(&String::from_utf8_lossy(&o.stdout));
+        if let Some(text) = crate::collect::run_limited("systemctl", &["list-unit-files", "--type=service", "--no-legend", "--plain", "--no-pager"], 6) {
+            self.boot = parse_unit_files(&text);
         }
     }
 

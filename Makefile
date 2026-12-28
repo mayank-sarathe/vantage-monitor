@@ -41,6 +41,10 @@ release:
 	./scripts/build-release.sh
 
 # Install and run the release package on each supported release. Needs Docker.
+# Unit tests for the parsers and the pure logic.
+test:
+	$(CARGO) test --locked
+
 test-distros:
 	@for img in ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13; do ./scripts/test-distro.sh $$img || exit 1; done
 

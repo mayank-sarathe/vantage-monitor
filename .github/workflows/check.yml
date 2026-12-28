@@ -1,0 +1,80 @@
+# Fast checks for every pull request: the unit tests, and a scan of the added lines for
+# secrets and email addresses. Runs beside "Build and test", so it adds no waiting time.
+#
+# Not here yet, on purpose: a format check and a lint step. Both would fail today (the code
+# has never been run through rustfmt, and clippy has open warnings), so they are added with
+# the commits that fix those.
+#
+# The actions are pinned by release tag. Pinning each to its commit SHA is stricter and is
+# still to do.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The token can read the code and nothing else.
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the older run.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  RUST_TOOLCHAIN: "1.85.1"
+
+jobs:
+  scan:
+    name: Secrets and emails in the diff
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan added lines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: ./scripts/scan-diff.sh "$BASE_SHA" "$HEAD_SHA"
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install GTK headers
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgtk-4-dev libadwaita-1-dev
+      # rustup is already on the runner image, so nothing is piped from the network into a shell.
+      - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+      # Compiled dependencies are reused while Cargo.lock stays the same (cold build is about 5 minutes).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: check-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Cargo.lock') }}
+      - name: Unit tests
+        run: cargo test --locked
+      - name: Known bugs still listed
+        # Tests marked #[ignore = "BUG ..."] describe bugs that are not fixed yet. This prints
+        # them so the list stays visible; it never fails the run.
+        run: |
+          cargo test --locked -- --list --ignored | grep ': test' || true
