@@ -36,8 +36,8 @@ report "AWS access key"   '(AKIA|ASIA)[0-9A-Z]{16}'
 report "API key"          '(sk|pk|rk)[-_](live|test|proj)?[-_]?[A-Za-z0-9]{24,}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,}'
 report "password in code" '(password|passwd|secret|api[_-]?key|token)["'"'"' ]*[:=] *["'"'"'][^"'"'"' ]{8,}["'"'"']'
 report "email address"    '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' \
-                          'noreply@|@users\.noreply\.github\.com|@example\.(com|org)|@v[0-9]|@[0-9a-f]{40}|git@github\.com'
-report "home folder path" '/home/[a-z][a-z0-9_-]+/' '/home/(u|user|you|me)/'
+                          'noreply@|@users\.noreply\.github\.com|@example\.(com|org)|@v[0-9]|@[0-9a-f]{40}|git@github\.com|@[0-9]+\.service'
+report "home folder path" '/home/[a-z][a-z0-9_-]+/' '/home/(u|user[0-9]?|you|me)/'
 
 if [ "$fail" = 1 ]; then
     echo "scan-diff: the lines listed above need a look before this is committed." >&2
