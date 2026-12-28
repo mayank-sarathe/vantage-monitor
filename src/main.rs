@@ -31,7 +31,7 @@ const PAGES: [&str; 7] = ["overview", "projects", "containers", "ports", "servic
 const MIN_SIZE: (i32, i32) = (620, 480);
 const MAX_SIZE: (i32, i32) = (8192, 8192);
 
-const HELP: &str = "Vantage: see what is running on this computer.
+const HELP: &str = "Vantage Monitor: see what is running on this computer.
 
 Usage: vantage [OPTIONS]
 

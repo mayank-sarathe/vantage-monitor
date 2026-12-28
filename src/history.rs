@@ -325,7 +325,7 @@ pub fn build(history: Rc<RefCell<History>>) -> (gtk::Box, Rc<dyn Fn()>) {
             s1.set_text(&stats(&hb, r.get(), 0));
             s2.set_text(&stats(&hb, r.get(), 1));
             n.set_text(&format!(
-                "Vantage records CPU and memory while it is open and keeps the last 24 hours. {} samples loaded.",
+                "Vantage Monitor records CPU and memory while it is open and keeps the last 24 hours. {} samples loaded.",
                 hb.samples.len()
             ));
             a1.queue_draw();

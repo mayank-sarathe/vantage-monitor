@@ -110,7 +110,7 @@ impl Sampler {
             return DockerState { error: Some(format!("Docker answered with status {status}.")), containers: Vec::new() };
         }
         let Some(mut out) = parse_containers(&body) else {
-            return DockerState { error: Some("Docker sent an answer Vantage couldn't read.".into()), containers: Vec::new() };
+            return DockerState { error: Some("Docker sent an answer Vantage Monitor couldn't read.".into()), containers: Vec::new() };
         };
 
         let now = Instant::now();

@@ -146,7 +146,7 @@ type Shared = Rc<RefCell<App>>;
 static SHOT_FAILED: AtomicBool = AtomicBool::new(false);
 
 pub fn run() -> glib::ExitCode {
-    glib::set_application_name("Vantage");
+    glib::set_application_name("Vantage Monitor");
     glib::set_prgname(Some(APP_ID));
     // Vantage is a single-instance app. Screenshot mode runs as its own copy so it never
     // hands over to (or disturbs) a window you already have open.
@@ -665,7 +665,7 @@ fn build_ui(app: &adw::Application) {
 
     let brand = gtk::Box::builder().spacing(10).margin_start(8).build();
     brand.append(&logo(28));
-    brand.append(&gtk::Label::builder().label("Vantage").css_classes(["vt-brand"]).build());
+    brand.append(&gtk::Label::builder().label("Vantage Monitor").css_classes(["vt-brand"]).build());
     let side_header = adw::HeaderBar::builder().show_end_title_buttons(false).css_classes(["flat"]).build();
     side_header.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
     side_header.pack_start(&brand);
@@ -736,7 +736,7 @@ fn build_ui(app: &adw::Application) {
     menu.append_section(Some("Appearance"), &appearance);
     menu.append(Some("Refresh now"), Some("win.refresh"));
     menu.append(Some("Keyboard shortcuts"), Some("win.shortcuts"));
-    menu.append(Some("About Vantage"), Some("win.about"));
+    menu.append(Some("About Vantage Monitor"), Some("win.about"));
     menu.append(Some("Quit"), Some("app.quit"));
     header.pack_end(&gtk::MenuButton::builder().icon_name("open-menu-symbolic").tooltip_text("Menu").menu_model(&menu).primary(true).build());
     let content_view = compat::column(&header, &toasts, None);
@@ -764,7 +764,7 @@ fn build_ui(app: &adw::Application) {
     let (w, h) = opts.and_then(|o| o.size).unwrap_or((1180, 760));
     let window = adw::ApplicationWindow::builder()
         .application(app)
-        .title("Vantage")
+        .title("Vantage Monitor")
         .icon_name(APP_ID)
         .default_width(w)
         .default_height(h)
@@ -1144,7 +1144,7 @@ fn about(shared: &Shared, win: &adw::ApplicationWindow) {
         format!("scan {} ms\nprocesses {}\nresident {}\nproportional {}", s.scan_ms, s.procs.len(), fmt_kb(s.self_rss_kb), fmt_kb(s.self_pss_kb))
     });
     let d = gtk::AboutDialog::builder()
-        .program_name("Vantage")
+        .program_name("Vantage Monitor")
         .logo_icon_name(APP_ID)
         .version(env!("CARGO_PKG_VERSION"))
         .comments("See and control everything running on this computer: projects, dev servers, containers, ports and services.")

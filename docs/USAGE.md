@@ -1,4 +1,4 @@
-# Using Vantage
+# Using Vantage Monitor
 
 ## Pages
 
@@ -10,7 +10,7 @@ and app that has an open port by the project folder it runs from.
 Turn on **System services** in the table header to also list system processes that listen on a port.
 
 ### Projects
-One group per folder in your projects directory. Inside each group is one row per thing Vantage
+One group per folder in your projects directory. Inside each group is one row per thing Vantage Monitor
 knows how to run:
 
 - an npm script (`dev`, then `start`, then `start:dev`, whichever exists first)
@@ -19,7 +19,7 @@ knows how to run:
 A stopped row shows **Run**; a running row shows **Stop**. The group header runs or stops the
 whole project. Folders with nothing runnable are collected under **Nothing to run**.
 
-Vantage looks two folder levels deep and skips `node_modules`, `target`, `dist`, `build`,
+Vantage Monitor looks two folder levels deep and skips `node_modules`, `target`, `dist`, `build`,
 virtual environments and hidden folders.
 
 ### Containers
@@ -38,11 +38,11 @@ Most system services are needed. Stop only what you recognise.
 
 ### History
 CPU and memory for the last 15 minutes, 1 hour, 6 hours or 24 hours. Recorded only while
-Vantage is open.
+Vantage Monitor is open.
 
 ### Suspects
 Dev servers and containers that have run for 30 minutes or more while using under 1% CPU on
-average. These are often things you started and forgot. Vantage only lists them; nothing is
+average. These are often things you started and forgot. Vantage Monitor only lists them; nothing is
 stopped automatically.
 
 ## Working with tables
@@ -62,7 +62,7 @@ Values that are high turn amber, then red: CPU from 15% and 50%, memory from 600
 - **Stop** sends a normal quit request (SIGTERM) to a process, or asks Docker to stop a container
   (10 second grace period, data volumes are kept).
 - **Force stop** ends it immediately (SIGKILL, or `docker kill`). Use it only when Stop does not work.
-- For an npm dev server, Vantage also stops the `npm` wrapper that launched it, so it does not respawn.
+- For an npm dev server, Vantage Monitor also stops the `npm` wrapper that launched it, so it does not respawn.
 
 ## Command line
 

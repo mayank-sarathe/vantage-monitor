@@ -1,6 +1,6 @@
 # Packaging and distribution
 
-How Vantage reaches a user's machine, why it works the way it does today, and what is planned.
+How Vantage Monitor reaches a user's machine, why it works the way it does today, and what is planned.
 
 ## What is published today
 
@@ -28,7 +28,7 @@ are three ways a program gets there:
 | **A project-run apt repository** | The project hosts a signed repository and users add it once. | One-time setup, then `sudo apt install vantage` and automatic updates |
 | **A Launchpad PPA** (Ubuntu only) | A Launchpad account and a source package build. | `sudo add-apt-repository ppa:…`, then `sudo apt install vantage` |
 
-Vantage uses the second route since 0.1.1. The repository is served from this project's GitHub
+Vantage Monitor uses the second route since 0.1.1. The repository is served from this project's GitHub
 Pages at `https://mayank-sarathe.github.io/vantage-monitor`. Setup commands are in
 [INSTALL.md](INSTALL.md#from-the-apt-repository-recommended). The official archives are a later
 goal, once the project is stable enough to be worth a maintainer's time.
@@ -114,7 +114,7 @@ started.
 | Field | Packages | Why |
 |---|---|---|
 | Depends | `libgtk-4-1 (>= 4.6)`, `libadwaita-1-0 (>= 1.1)`, `libc6 (>= 2.35)` | The toolkit the binary links against, at the versions in Ubuntu 22.04 |
-| Depends | `procps`, `util-linux`, `coreutils` | `kill`, `setsid` and `df`, which Vantage calls |
+| Depends | `procps`, `util-linux`, `coreutils` | `kill`, `setsid` and `df`, which Vantage Monitor calls |
 | Recommends | `librsvg2-common` | Renders the SVG logo |
 | Recommends | `pkexec` or `policykit-1` | Password prompt for stopping system services |
 | Recommends | `xdg-utils` | Opening folders and browser links |
@@ -169,7 +169,7 @@ and runs it on all five supported releases for every push.
 | Format | Status | Notes |
 |---|---|---|
 | `.deb` and apt repository | Available | Debian and Ubuntu families, amd64 |
-| Flatpak | Not planned for now | The sandbox hides the host's `/proc`, cgroups and Docker socket, which are exactly what Vantage reads. It would need broad host permissions that defeat the point. |
+| Flatpak | Not planned for now | The sandbox hides the host's `/proc`, cgroups and Docker socket, which are exactly what Vantage Monitor reads. It would need broad host permissions that defeat the point. |
 | Snap | Not planned | Same confinement problem; would need classic confinement. |
 | `.rpm` (Fedora, openSUSE) | Wanted | The code should work; nobody has tested or packaged it yet. |
 | AUR (Arch) | Wanted | A `PKGBUILD` contribution is welcome. |

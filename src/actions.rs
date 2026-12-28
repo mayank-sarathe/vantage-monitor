@@ -249,7 +249,7 @@ fn tail(path: &std::path::Path, lines: usize) -> String {
             let from = all.len().saturating_sub(lines);
             if all.is_empty() { "The log is empty.".into() } else { all[from..].join("\n") }
         }
-        Err(_) => "No log yet. Vantage keeps a log only for things you start from Vantage.".into(),
+        Err(_) => "No log yet. Vantage Monitor keeps a log only for things you start from Vantage Monitor.".into(),
     }
 }
 
