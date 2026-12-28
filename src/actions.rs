@@ -166,10 +166,15 @@ pub fn service_dialog(ctx: &Rc<Ctx>, unit: &str) {
     );
 }
 
-fn stat_after_paren(pid: u32) -> Option<Vec<String>> {
-    let s = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    let r = s.rfind(')')?;
-    Some(s.get(r + 2..)?.split_whitespace().map(String::from).collect())
+/// The parent's PID from the text of /proc/PID/stat. The name in brackets may hold spaces and brackets.
+fn ppid_of(stat: &str) -> Option<u32> {
+    let r = stat.rfind(')')?;
+    stat.get(r + 2..)?.split_whitespace().nth(1)?.parse().ok()
+}
+
+/// True for launchers that only exist to start a dev server: npm, and `sh -c ...`.
+fn is_wrapper(comm: &str, cmd: &str) -> bool {
+    comm.starts_with("npm") || (comm == "sh" && cmd.contains(" -c"))
 }
 
 /// The process plus the wrappers that started it in the same folder (npm, `sh -c`),
@@ -179,7 +184,7 @@ pub fn process_tree(pid: u32) -> Vec<u32> {
     let cwd = fs::read_link(format!("/proc/{pid}/cwd")).ok();
     let mut cur = pid;
     for _ in 0..4 {
-        let Some(pp) = stat_after_paren(cur).and_then(|f| f.get(1).and_then(|x| x.parse::<u32>().ok())) else { break };
+        let Some(pp) = fs::read_to_string(format!("/proc/{cur}/stat")).ok().and_then(|s| ppid_of(&s)) else { break };
         if pp <= 1 {
             break;
         }
@@ -187,7 +192,7 @@ pub fn process_tree(pid: u32) -> Vec<u32> {
         let comm = comm.trim();
         let cmd = fs::read(format!("/proc/{pp}/cmdline")).map(|b| String::from_utf8_lossy(&b).replace('\0', " ")).unwrap_or_default();
         let same = cwd.is_some() && fs::read_link(format!("/proc/{pp}/cwd")).ok() == cwd;
-        let wrapper = comm.starts_with("npm") || (comm == "sh" && cmd.contains(" -c"));
+        let wrapper = is_wrapper(comm, &cmd);
         if same && wrapper {
             v.push(pp);
             cur = pp;
@@ -253,4 +258,83 @@ pub fn show_log(ctx: &Rc<Ctx>, title: &str, path: std::path::PathBuf) {
     refresh.connect_clicked(move |_| load());
     header.pack_start(&refresh);
     compat::sheet(&ctx.window, &header, &scroll, 820, 560);
+}
+
+// Append to src/actions.rs (needs patches/actions.rs.diff applied first).
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn tmp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("vantage-actions-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn parent_pid() {
+        assert_eq!(ppid_of("4242 (node) S 4000 4242 4242 0 -1 4194304"), Some(4000));
+        // The name may hold spaces, brackets and numbers that look like the fields after it.
+        assert_eq!(ppid_of("7 (a) R 999 (b) S 3 7 7 0"), Some(3));
+        assert_eq!(ppid_of("7 (Web Content) S 12 7 7"), Some(12));
+        assert_eq!(ppid_of("1 (systemd) S 0 1 1"), Some(0));
+    }
+
+    #[test]
+    fn parent_pid_of_broken_text() {
+        for bad in ["", "7", "7 (node", "7 (node)", "7 (node) S", "7 (node) S x 1 1", "7 (node) S -1 1 1"] {
+            assert_eq!(ppid_of(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn wrappers() {
+        assert!(is_wrapper("npm run dev", "npm run dev "));
+        assert!(is_wrapper("npm", ""));
+        assert!(is_wrapper("sh", "sh -c vite "));
+        // A shell the user is typing in is not a wrapper, and neither are other programs.
+        assert!(!is_wrapper("sh", "sh "));
+        assert!(!is_wrapper("bash", "bash -c vite "));
+        assert!(!is_wrapper("zsh", "-zsh "));
+        assert!(!is_wrapper("node", "node server.js -c "));
+        assert!(!is_wrapper("", ""));
+    }
+
+    #[test]
+    fn tail_of_a_missing_or_empty_log() {
+        let d = tmp("tail-empty");
+        assert!(tail(&d.join("nope.log"), 400).starts_with("No log yet."));
+        fs::write(d.join("empty.log"), "").unwrap();
+        assert_eq!(tail(&d.join("empty.log"), 400), "The log is empty.");
+        // A folder is not a log.
+        assert!(tail(&d, 400).starts_with("No log yet."));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn tail_keeps_the_last_lines() {
+        let d = tmp("tail-last");
+        let p = d.join("a.log");
+        fs::write(&p, (1..=500).map(|i| format!("line {i}\n")).collect::<String>()).unwrap();
+        let t = tail(&p, 400);
+        assert_eq!(t.lines().count(), 400);
+        assert!(t.starts_with("line 101\n") && t.ends_with("line 500"));
+        assert_eq!(tail(&p, 1), "line 500");
+        assert_eq!(tail(&p, 100_000).lines().count(), 500);
+        assert_eq!(tail(&p, 0), "");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn tail_of_bytes_that_are_not_text() {
+        let d = tmp("tail-binary");
+        let p = d.join("b.log");
+        fs::write(&p, [b'o', b'k', b'\n', 0xff, 0xfe, 0x00, b'\n', 0x1b, b'[', b'3', b'1', b'm', b'r', b'e', b'd']).unwrap();
+        let t = tail(&p, 400);
+        assert_eq!(t.lines().count(), 3);
+        assert!(t.starts_with("ok\n"));
+        let _ = fs::remove_dir_all(&d);
+    }
 }

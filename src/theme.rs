@@ -185,4 +185,117 @@ mod tests {
         let names = |s: String| s.lines().filter_map(|l| l.split_whitespace().nth(1).map(str::to_string)).collect::<Vec<_>>();
         assert_eq!(names(define_colors(&LIGHT)), names(define_colors(&DARK)));
     }
+
+// Add inside the existing `mod tests` of src/theme.rs (after the three tests that are there).
+// No change to the module is needed.
+
+    /// Contrast ratio as WCAG 2 defines it: 1 (none) to 21 (black on white).
+    fn contrast(a: Rgb, b: Rgb) -> f64 {
+        fn lum(c: Rgb) -> f64 {
+            let ch = |v: u8| {
+                let x = v as f64 / 255.0;
+                if x <= 0.03928 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+            };
+            0.2126 * ch(c.0) + 0.7152 * ch(c.1) + 0.0722 * ch(c.2)
+        }
+        let (x, y) = (lum(a), lum(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    #[test]
+    fn contrast_helper_is_right() {
+        assert!((contrast(Rgb(0, 0, 0), Rgb(255, 255, 255)) - 21.0).abs() < 0.01);
+        assert!((contrast(Rgb(9, 9, 9), Rgb(9, 9, 9)) - 1.0).abs() < 1e-9);
+        // A published reference pair: #767676 on white is 4.54.
+        assert!((contrast(Rgb(0x76, 0x76, 0x76), Rgb(255, 255, 255)) - 4.54).abs() < 0.01);
+    }
+
+    #[test]
+    fn hex_and_fractions() {
+        assert_eq!(Rgb(0, 0, 0).hex(), "#000000");
+        assert_eq!(Rgb(255, 255, 255).hex(), "#FFFFFF");
+        assert_eq!(Rgb(0x1F, 0x5F, 0xE0).hex(), "#1F5FE0");
+        assert_eq!(Rgb(0, 255, 51).f(), (0.0, 1.0, 0.2));
+    }
+
+    #[test]
+    fn accents_are_the_agreed_ones() {
+        assert_eq!(LIGHT.accent.hex(), "#1F5FE0");
+        assert_eq!(DARK.accent.hex(), "#6EA0FF");
+    }
+
+    #[test]
+    fn define_colors_output() {
+        for p in [&LIGHT, &DARK] {
+            let out = define_colors(p);
+            // Every line is one complete definition.
+            for l in out.lines() {
+                assert!(l.starts_with("@define-color ") && l.ends_with(';') && l.split_whitespace().count() == 3, "{l:?}");
+            }
+            // No name is defined twice.
+            let mut names: Vec<&str> = out.lines().filter_map(|l| l.split_whitespace().nth(1)).collect();
+            let n = names.len();
+            names.sort_unstable();
+            names.dedup();
+            assert_eq!(names.len(), n);
+            assert!(out.contains(&format!("@define-color vt_accent {};", p.accent.hex())));
+            assert!(out.contains(&format!("@define-color window_bg_color {};", p.canvas.hex())));
+            assert!(out.contains(&format!("@define-color vt_select rgba({},{},{},{});", p.accent.0, p.accent.1, p.accent.2, p.select_alpha)));
+        }
+    }
+
+    #[test]
+    fn current_follows_set_dark() {
+        set_dark(true);
+        assert_eq!(current().canvas, DARK.canvas);
+        set_dark(false);
+        assert_eq!(current().canvas, LIGHT.canvas);
+    }
+
+    /// Body text needs 4.5:1 against everything it is drawn on (WCAG 2 level AA).
+    #[test]
+    fn text_contrast_meets_aa() {
+        for (theme, p) in [("light", &LIGHT), ("dark", &DARK)] {
+            let pairs = [
+                ("ink on canvas", p.ink, p.canvas),
+                ("ink on surface", p.ink, p.surface),
+                ("ink on raised", p.ink, p.raised),
+                ("ink on pill", p.ink, p.pill),
+                ("mute on canvas", p.mute, p.canvas),
+                ("mute on surface", p.mute, p.surface),
+                ("mute on raised", p.mute, p.raised),
+                ("mute on pill", p.mute, p.pill),
+                ("accent on canvas", p.accent, p.canvas),
+                ("accent on surface", p.accent, p.surface),
+                ("on_accent on accent", p.on_accent, p.accent),
+                ("on_danger on danger", p.on_danger, p.danger),
+                ("ok on surface", p.ok, p.surface),
+                ("warn on surface", p.warn, p.surface),
+                ("danger on surface", p.danger, p.surface),
+                ("ok on canvas", p.ok, p.canvas),
+                ("warn on canvas", p.warn, p.canvas),
+                ("danger on canvas", p.danger, p.canvas),
+            ];
+            let low: Vec<String> = pairs.iter().filter(|(_, a, b)| contrast(*a, *b) < 4.5).map(|(n, a, b)| format!("{theme}: {n} {:.2}", contrast(*a, *b))).collect();
+            assert!(low.is_empty(), "below 4.5:1 -> {low:?}");
+        }
+    }
+
+    /// The three status colours must not be told apart by hue alone, but they should at least differ.
+    #[test]
+    fn status_colours_are_distinct() {
+        for p in [&LIGHT, &DARK] {
+            assert!(p.ok != p.warn && p.warn != p.danger && p.ok != p.danger && p.accent != p.ok);
+        }
+    }
+
+    /// Prints every ratio. Run with `cargo test contrast_report -- --nocapture`.
+    #[test]
+    fn contrast_report() {
+        for (theme, p) in [("light", &LIGHT), ("dark", &DARK)] {
+            println!("{theme}: outline on surface {:.2}, outline on canvas {:.2}, accent on surface {:.2}, mute on pill {:.2}, warn on surface {:.2}, ok on surface {:.2}, danger on surface {:.2}",
+                contrast(p.outline, p.surface), contrast(p.outline, p.canvas), contrast(p.accent, p.surface), contrast(p.mute, p.pill),
+                contrast(p.warn, p.surface), contrast(p.ok, p.surface), contrast(p.danger, p.surface));
+        }
+    }
 }
