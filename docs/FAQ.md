@@ -2,9 +2,9 @@
 
 ### Can I install it with `sudo apt install vantage`?
 
-Yes, after adding Vantage's apt repository once. The three setup commands are in
+Yes, after adding Vantage Monitor's apt repository once. The three setup commands are in
 [INSTALL.md](INSTALL.md#from-the-apt-repository-recommended). It cannot work with no setup at
-all, because apt only installs from repositories your system has been told to trust, and Vantage
+all, because apt only installs from repositories your system has been told to trust, and Vantage Monitor
 is not in the official Debian or Ubuntu archives. See
 [PACKAGING.md](PACKAGING.md#how-sudo-apt-install-vantage-works).
 
@@ -30,13 +30,13 @@ No. It makes no network connections.
 
 ### How is it different from GNOME System Monitor, Mission Center or btop?
 
-Those show processes and hardware. Vantage is organised around **projects**: it ties dev
+Those show processes and hardware. Vantage Monitor is organised around **projects**: it ties dev
 servers, containers and ports back to the folder they belong to and lets you start and stop a
 whole project. It shows less hardware detail than those tools.
 
 ### How is it different from Portainer or Docker Desktop?
 
-Those manage containers only, and run as a web service. Vantage is a small native window that
+Those manage containers only, and run as a web service. Vantage Monitor is a small native window that
 shows containers next to the non-container things a developer also runs.
 
 ### Why does memory look lower than in other tools?
@@ -52,7 +52,7 @@ Docker is not installed or not running, or your user is not in the `docker` grou
 
 ### My project isn't detected, or Run isn't offered.
 
-Vantage currently recognises `package.json` scripts (`dev`, `start`, `start:dev`) and Docker
+Vantage Monitor currently recognises `package.json` scripts (`dev`, `start`, `start:dev`) and Docker
 Compose files, up to two folders deep. Check what it sees with `vantage --projects`. Other
 project types are on the roadmap.
 
@@ -69,7 +69,7 @@ tested in CI. See [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ### What about Ubuntu 20.04 or Debian 11?
 
-No. They do not ship libadwaita, the toolkit Vantage is built on, and both are past end of life.
+No. They do not ship libadwaita, the toolkit Vantage Monitor is built on, and both are past end of life.
 
 ### Can I use it on Fedora or Arch?
 
@@ -78,4 +78,4 @@ systems have install instructions and nobody has tested the others. Reports are 
 
 ### Why not Flatpak?
 
-Vantage needs the host's `/proc`, cgroups and Docker socket. A Flatpak sandbox hides all three.
+Vantage Monitor needs the host's `/proc`, cgroups and Docker socket. A Flatpak sandbox hides all three.

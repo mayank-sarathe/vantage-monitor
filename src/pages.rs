@@ -443,7 +443,7 @@ pub fn projects_rows(d: &Data) -> Vec<Row> {
         rows.push(Row::Empty {
             icon: "folder-symbolic",
             title: "No projects found".into(),
-            body: format!("Vantage looks in {}.", short_path(&projects::projects_root())),
+            body: format!("Vantage Monitor looks in {}.", short_path(&projects::projects_root())),
         });
     }
     rows
@@ -590,7 +590,7 @@ pub fn services_rows(d: &Data) -> Vec<Row> {
             icon: "emblem-system-symbolic",
             title: if d.filter.is_empty() { "No services found".into() } else { "No service matches your search".into() },
             body: if d.filter.is_empty() {
-                "Vantage lists services managed by systemd. None are running here, or this system does not use systemd.".into()
+                "Vantage Monitor lists services managed by systemd. None are running here, or this system does not use systemd.".into()
             } else {
                 "Try a shorter search.".into()
             },
@@ -685,7 +685,7 @@ pub fn suspects_rows(d: &Data) -> Vec<Row> {
             icon: "emblem-ok-symbolic",
             title: "No suspects".into(),
             body: format!(
-                "Dev servers and containers show up here after running {} or more at under {SUSPECT_CPU:.0}% average CPU. Vantage never stops anything without asking.",
+                "Dev servers and containers show up here after running {} or more at under {SUSPECT_CPU:.0}% average CPU. Vantage Monitor never stops anything without asking.",
                 fmt_dur(SUSPECT_SECS)
             ),
         });

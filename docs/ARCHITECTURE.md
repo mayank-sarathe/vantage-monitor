@@ -1,6 +1,6 @@
 # Architecture
 
-Vantage is one Rust binary using `gtk4` 0.9 and `libadwaita` 0.7, restricted to the APIs of
+Vantage Monitor is one Rust binary using `gtk4` 0.9 and `libadwaita` 0.7, restricted to the APIs of
 GTK 4.6 and libadwaita 1.1 (see [COMPATIBILITY.md](COMPATIBILITY.md)). There is no daemon and no
 privileged helper. Everything is read from interfaces the kernel, systemd and Docker already expose.
 
@@ -49,9 +49,9 @@ a service that merely read many files appears to use gigabytes.
 slow and streams.
 
 **Starting projects.** npm scripts are started with `setsid -f $SHELL -l -i -c …` so they are
-detached from Vantage and inherit the user's login environment (nvm, asdf and similar).
+detached from Vantage Monitor and inherit the user's login environment (nvm, asdf and similar).
 
-**Privilege.** Vantage never runs as root. Service control goes through `pkexec systemctl`, so
+**Privilege.** Vantage Monitor never runs as root. Service control goes through `pkexec systemctl`, so
 polkit shows its own dialog.
 
 **Responsive layout.** A zero-height strip across the top of the window reports its width on

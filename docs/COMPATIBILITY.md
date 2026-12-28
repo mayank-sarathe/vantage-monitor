@@ -1,6 +1,6 @@
 # Compatibility
 
-Which systems Vantage runs on, how that was decided, and how it is checked.
+Which systems Vantage Monitor runs on, how that was decided, and how it is checked.
 
 ## Supported releases
 
@@ -47,7 +47,7 @@ hundredfold increase in download size, for systems that no longer receive securi
 
 ## How the support range was decided
 
-Vantage 0.1 required GTK 4.14 and libadwaita 1.5, which excluded Ubuntu 22.04 and Debian 12.
+Vantage Monitor 0.1 required GTK 4.14 and libadwaita 1.5, which excluded Ubuntu 22.04 and Debian 12.
 Before 0.2 that requirement was reviewed against three questions.
 
 **1. Are those releases still in use and still maintained?** (checked December 2026)
@@ -68,7 +68,7 @@ from gone. Several popular desktop distributions (Zorin OS 17, Linux Mint 21) ar
 [Debian](https://qa.debian.org/madison.php?package=libadwaita-1&text=on)): the versions in the
 table at the top of this page.
 
-**3. What did Vantage actually need from the newer libraries?** Eight things, all conveniences:
+**3. What did Vantage Monitor actually need from the newer libraries?** Eight things, all conveniences:
 
 | Newer API | Needs | Replaced with |
 |---|---|---|

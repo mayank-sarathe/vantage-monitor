@@ -1,4 +1,4 @@
-# Installing Vantage
+# Installing Vantage Monitor
 
 ## Supported systems
 
@@ -9,7 +9,7 @@
 | Zorin OS 17 / 18, Linux Mint 21 / 22, Pop!_OS 22.04 / 24.04 | Expected to (same base), not tested separately |
 | Ubuntu 20.04, Debian 11 | No: no libadwaita, and past end of life |
 
-Vantage needs GTK 4.6+, libadwaita 1.1+, systemd and cgroup v2. Check your versions:
+Vantage Monitor needs GTK 4.6+, libadwaita 1.1+, systemd and cgroup v2. Check your versions:
 
 ```bash
 dpkg -s libgtk-4-1 libadwaita-1-0 | grep -E '^(Package|Version)'
@@ -42,7 +42,7 @@ What each step does:
 2. Adds one line to `/etc/apt/sources.list.d/`. `signed-by=` limits that key to this repository
    only, so it cannot vouch for packages from anywhere else.
 3. Refreshes apt's package lists.
-4. Installs Vantage and the libraries it needs.
+4. Installs Vantage Monitor and the libraries it needs.
 
 Check the key before trusting it. The fingerprint should be
 `46D6 252B 1D3A AB16 5A1D  37BF 2ED9 722A C277 1F19`:
@@ -144,7 +144,7 @@ sudo usermod -aG docker $USER
 ```
 
 Being in the `docker` group is equivalent to having root on the machine. That is how Docker
-works, not something Vantage adds.
+works, not something Vantage Monitor adds.
 
 ## Troubleshooting
 
@@ -156,11 +156,11 @@ Install `rustc-1.85 cargo-1.85` (Ubuntu 24.04) or use rustup.
 
 **`Package gtk4 was not found`** during the build. Install `libgtk-4-dev libadwaita-1-dev pkg-config`.
 
-**Run does nothing for a Node project.** Vantage starts it through your login shell so that
+**Run does nothing for a Node project.** Vantage Monitor starts it through your login shell so that
 version managers such as nvm are loaded. Check the log from the row's ⋮ menu → Show log.
 
-**The window opens but an old version shows.** Vantage is single-instance. Quit the running one
+**The window opens but an old version shows.** Vantage Monitor is single-instance. Quit the running one
 (Ctrl+Q) before starting a new build.
 
 **Lots of `Theme parser error` lines in the terminal.** Those come from the desktop theme's own
-CSS, not from Vantage, and are harmless.
+CSS, not from Vantage Monitor, and are harmless.

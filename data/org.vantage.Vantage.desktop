@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Vantage
+Name=Vantage Monitor
 GenericName=System Monitor
 Comment=See and control what is running on this computer
 Exec=vantage

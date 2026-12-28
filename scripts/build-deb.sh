@@ -31,7 +31,7 @@ Suggests: docker.io | docker-ce
 Maintainer: Vantage contributors <noreply@users.noreply.github.com>
 Homepage: https://github.com/mayank-sarathe/vantage-monitor
 Description: See and control what is running on this computer
- Vantage shows your projects and dev servers, Docker containers, listening
+ Vantage Monitor shows your projects and dev servers, Docker containers, listening
  ports and system services in one native GTK4 window, with CPU and memory for
  each, and lets you start and stop them.
 CONTROL

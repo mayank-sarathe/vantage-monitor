@@ -1,6 +1,6 @@
 # Internals
 
-Exactly where each number in Vantage comes from and how it is calculated. Read
+Exactly where each number in Vantage Monitor comes from and how it is calculated. Read
 [ARCHITECTURE.md](ARCHITECTURE.md) first for the overall structure.
 
 ## Processes
@@ -111,7 +111,7 @@ Descriptions and boot state come from `systemctl list-units` and `systemctl list
 cached for 30 seconds.
 
 Stopping a service runs `pkexec systemctl stop <unit>` (or `disable --now`). polkit shows the
-authentication dialog; Vantage only learns whether the command succeeded.
+authentication dialog; Vantage Monitor only learns whether the command succeeded.
 
 ## Starting and stopping
 
@@ -134,7 +134,7 @@ A dev server or container is listed when both are true:
 - it has been running for 30 minutes or more;
 - its average CPU since start is under 1%.
 
-Using the average since start means the rule works the moment Vantage opens, without needing to
+Using the average since start means the rule works the moment Vantage Monitor opens, without needing to
 have watched the process.
 
 ## Refresh and cost

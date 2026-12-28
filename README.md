@@ -1,7 +1,7 @@
 <p align="center">
-  <img src="assets/vantage.svg" width="96" alt="Vantage logo">
+  <img src="assets/vantage.svg" width="96" alt="Vantage Monitor logo">
 </p>
-<h1 align="center">Vantage</h1>
+<h1 align="center">Vantage Monitor</h1>
 <p align="center">
   See and control everything running on your Linux machine, in one native window.
 </p>
@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/platform-Linux-lightgrey" alt="Platform: Linux">
 </p>
 
-![Vantage overview, dark theme](docs/screenshots/overview-dark.png)
+![Vantage Monitor overview, dark theme](docs/screenshots/overview-dark.png)
 
 ## Contents
 
@@ -43,7 +43,7 @@ processes, Docker tools for containers, `ss` for ports, `systemctl` for services
 answers the everyday question in one place: **what is running right now, which project does it
 belong to, what is it costing me, and how do I stop it?**
 
-Vantage joins those layers. It groups dev servers, containers and open ports by the project
+Vantage Monitor joins those layers. It groups dev servers, containers and open ports by the project
 folder they belong to, shows CPU and memory for each, and lets you start and stop them.
 
 It is a native GTK4 / libadwaita app written in Rust. No Electron, no web view, no background
@@ -97,7 +97,7 @@ daemon, no root.
 
 ## Requirements
 
-Vantage runs on Debian-family systems from Ubuntu 22.04 and Debian 12 onwards:
+Vantage Monitor runs on Debian-family systems from Ubuntu 22.04 and Debian 12 onwards:
 
 | Tested release | Also covers (same base, not tested separately) |
 |---|---|
@@ -118,7 +118,7 @@ does not prove is explained in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ### Option 1: the apt repository (recommended)
 
-Add Vantage's signed repository once, and it installs and updates like any other package.
+Add Vantage Monitor's signed repository once, and it installs and updates like any other package.
 
 ```bash
 curl -fsSL https://mayank-sarathe.github.io/vantage-monitor/vantage-archive-keyring.gpg | sudo tee /usr/share/keyrings/vantage-archive-keyring.gpg > /dev/null
@@ -136,7 +136,7 @@ sudo apt update
 sudo apt install vantage
 ```
 
-Open **Vantage** from your app grid, or run `vantage` in a terminal. Updates arrive with your
+Open **Vantage Monitor** from your app grid, or run `vantage` in a terminal. Updates arrive with your
 normal `sudo apt upgrade`.
 
 The first command installs the key that proves packages come from this project. The second tells
@@ -171,7 +171,7 @@ sudo apt update
 sudo apt install -y git build-essential pkg-config curl libgtk-4-dev libadwaita-1-dev
 ```
 
-Vantage needs Rust 1.85 or newer. Debian 13 and Ubuntu 26.04 have it in apt:
+Vantage Monitor needs Rust 1.85 or newer. Debian 13 and Ubuntu 26.04 have it in apt:
 
 ```bash
 sudo apt install -y rustc cargo
@@ -221,7 +221,7 @@ More detail, including Rust via rustup and troubleshooting, is in [docs/INSTALL.
 
 ## Usage
 
-Open Vantage and pick a page from the sidebar. The full guide is in [docs/USAGE.md](docs/USAGE.md).
+Open Vantage Monitor and pick a page from the sidebar. The full guide is in [docs/USAGE.md](docs/USAGE.md).
 
 - **Stop** asks before it does anything. **Force stop** is in the same dialog for things that will not quit.
 - The **⋮** button on a row has the extra actions: open in browser, open folder, show log, copy.
@@ -264,7 +264,7 @@ mkdir -p ~/.config/vantage && echo "~/work" > ~/.config/vantage/projects_dir
 
 ## How it works
 
-Vantage reads what the kernel already publishes and does not install anything that runs in the background.
+Vantage Monitor reads what the kernel already publishes and does not install anything that runs in the background.
 
 | Data | Source |
 |---|---|
@@ -280,9 +280,9 @@ The design is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Privacy and permissions
 
-- **No network use.** Vantage makes no outbound connections and collects no telemetry.
+- **No network use.** Vantage Monitor makes no outbound connections and collects no telemetry.
 - **No root.** It runs as your user. It can stop your own processes and, through the `docker` group, your containers.
-- **System services** are stopped through `pkexec`, so the password prompt is your system's own and Vantage never sees the password.
+- **System services** are stopped through `pkexec`, so the password prompt is your system's own and Vantage Monitor never sees the password.
 - **Nothing is stopped without a confirmation dialog.**
 
 See [SECURITY.md](SECURITY.md) for how to report a problem.
@@ -295,7 +295,7 @@ This is an early release (0.2). Being straightforward about its state:
 - Start, stop and restart of **Docker containers**, and stopping **system services**, have had little real-world testing.
 - Project detection understands Node (`package.json`) and Docker Compose only. Python, Go, Rust and others are not detected yet.
 - Ports owned by other users show without a process name, because that needs root.
-- History is only recorded while Vantage is open.
+- History is only recorded while Vantage Monitor is open.
 - Kubernetes is not supported.
 - English only.
 
@@ -355,7 +355,7 @@ Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Change
 
 ## How this project was built
 
-Vantage was designed and directed by its maintainer and written with the help of an AI coding
+Vantage Monitor was designed and directed by its maintainer and written with the help of an AI coding
 assistant (Claude Code). Treat it like any young project: read the code before trusting it with
 anything important, and report what you find.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Vantage are listed here. The format follows
+All notable changes to Vantage Monitor are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
@@ -11,6 +11,8 @@ All notable changes to Vantage are listed here. The format follows
 - One file for colours (`src/theme.rs`) shared by the stylesheet and the charts.
 
 ### Changed
+- The app is now called **Vantage Monitor**. The command (`vantage`), the package name, the app
+  id and the settings folders are unchanged, so existing installs update as usual.
 - Flat surfaces: no gradients, card shadows or coloured icon tiles. Stop buttons stay neutral
   until the pointer is on them.
 - Secondary text, selected buttons, switches and the focus ring now meet contrast guidelines

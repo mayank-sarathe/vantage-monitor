@@ -1,6 +1,6 @@
 # Roadmap
 
-Vantage 0.x is an early release: it works on the machine it was built on and has not yet been
+Vantage Monitor 0.x is an early release: it works on the machine it was built on and has not yet been
 proven anywhere else. This page says what has to happen before it can honestly be called 1.0.
 
 Nothing here is a promise or a date. Items move as people report what matters to them.
@@ -26,7 +26,7 @@ The goal is that a stranger can install it and rely on what it shows.
 
 - **More project types**: Python (`pyproject.toml`, `manage.py`), Go, Rust, PHP, `Makefile` and
   `Procfile` targets.
-- **Custom run commands** per project, saved in the project folder or in Vantage's settings.
+- **Custom run commands** per project, saved in the project folder or in Vantage Monitor's settings.
 - **Podman** alongside Docker.
 - **systemd user services** (`systemctl --user`), where many developer daemons live.
 - **UDP ports** and the address family of each listener.
@@ -38,7 +38,7 @@ The goal is that a stranger can install it and rely on what it shows.
   per-process CPU and memory history.
 - **Disk and network I/O** per process and per container.
 - **GPU** usage where the driver exposes it.
-- **Live log view** that follows output, for things started from Vantage and for containers.
+- **Live log view** that follows output, for things started from Vantage Monitor and for containers.
 - **Notifications** when something becomes a suspect or a port opens to the network.
 
 ## 0.6: polish
@@ -50,7 +50,7 @@ The goal is that a stranger can install it and rely on what it shows.
 
 ## What 1.0 means
 
-Vantage is 1.0 when all of these are true:
+Vantage Monitor is 1.0 when all of these are true:
 
 1. It has automated tests and they run in CI on every change.
 2. It has been used on real desktops of at least four distributions without layout or data errors.

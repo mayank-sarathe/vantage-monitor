@@ -1,4 +1,4 @@
-# Contributing to Vantage
+# Contributing to Vantage Monitor
 
 Thank you for considering a contribution. Bug reports, testing on other distributions, and code
 are all welcome.
@@ -25,7 +25,7 @@ make test
 ./target/release/vantage
 ```
 
-Vantage is single-instance, so quit a running copy before starting your build.
+Vantage Monitor is single-instance, so quit a running copy before starting your build.
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first; it explains where things live.
 
