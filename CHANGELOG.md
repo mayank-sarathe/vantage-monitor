@@ -3,7 +3,7 @@
 All notable changes to Vantage Monitor are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-28
 
 ### Added
 - A phone layout for windows under 600 px: two-line table rows, stacked headings. The window

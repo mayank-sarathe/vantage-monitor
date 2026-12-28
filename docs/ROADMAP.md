@@ -11,6 +11,7 @@ Nothing here is a promise or a date. Items move as people report what matters to
 - **0.2.0:** Ubuntu 22.04 and Debian 12 support, with every supported release installed and run in CI.
 - **0.3.0:** the name Vantage Monitor, flat light and dark themes, unit tests for the parsers, and
   fixes from a security, reliability and accessibility audit.
+- **0.4.0:** a phone layout for windows under 600 px, and new screenshots.
 
 ## Next: make it trustworthy
 
@@ -25,7 +26,7 @@ The goal is that a stranger can install it and rely on what it shows.
 - **Settings window**: projects folder, refresh interval, suspect thresholds, default theme.
 - **Verified on real desktops** beyond containers: Ubuntu, Debian, Linux Mint, Pop!_OS.
 
-## 0.4: cover more of what developers run
+## Then: cover more of what developers run
 
 - **More project types**: Python (`pyproject.toml`, `manage.py`), Go, Rust, PHP, `Makefile` and
   `Procfile` targets.
