@@ -348,10 +348,10 @@ The 0.x releases are early. The plan towards 1.0, in short:
 
 | Version | Focus |
 |---|---|
-| 0.3 | Automated parser tests, an arm64 package, a settings window |
-| 0.4 | More project types (Python, Go, Rust), Podman, user services, UDP ports |
-| 0.5 | Detail panel, disk and network I/O, live logs, notifications |
-| 0.6 | Translations, accessibility, optional background mode |
+| Next | A window that stays responsive, keyboard and screen-reader access, a settings window, an arm64 package |
+| Then | More project types (Python, Go, Rust), Podman, user services, UDP ports |
+| Later | Detail panel, disk and network I/O, live logs, notifications |
+| Before 1.0 | Translations, accessibility, optional background mode |
 
 The full list, and what 1.0 has to mean, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
