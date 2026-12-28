@@ -72,9 +72,13 @@ pub struct Col {
 pub struct Layout {
     pub scale: f32,
     pub level: u8,
+    /// Phone width: no column headings; each row's values sit on a line under its name.
+    pub compact: bool,
 }
 
 struct Live {
+    /// Phone layout only: the one line of values, and the columns it is made from.
+    line: Option<(gtk::Label, Vec<(usize, &'static str)>)>,
     cols: Vec<(usize, bool, gtk::Label, Option<gtk::ProgressBar>)>,
     badge: Option<gtk::Label>,
     summary: Option<gtk::Label>,
@@ -128,6 +132,27 @@ fn value_of(text: &str) -> Option<(f64, char)> {
         return Some((mins, 't'));
     }
     t.split(',').next()?.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (v, 'n'))
+}
+
+/// A row's values as one line of words for the phone layout. Values that are not known are
+/// left out, and each figure says what it is because there is no column heading above it.
+fn compact_line(cols: &[String], shown: &[(usize, &str)]) -> String {
+    let mut parts = Vec::new();
+    for (i, title) in shown {
+        let v = cols.get(*i).map(String::as_str).unwrap_or("");
+        if v.is_empty() || v == "-" {
+            continue;
+        }
+        parts.push(match *title {
+            "Port" => format!("port {v}"),
+            "CPU" => format!("CPU {v}"),
+            "Avg CPU" => format!("average CPU {v}"),
+            "Uptime" => format!("up {v}"),
+            "Running for" => format!("running {v}"),
+            _ => v.to_string(),
+        });
+    }
+    parts.join("  \u{b7}  ")
 }
 
 /// A colour class for heavy CPU or memory use, so busy rows stand out.
@@ -240,7 +265,7 @@ fn new_card() -> gtk::Box {
 impl Table {
     pub fn new(first: &'static str, cols: Vec<Col>, icon: IconFn) -> Self {
         let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).hexpand(true).build();
-        Table { root, first, cols, sig: Vec::new(), live: HashMap::new(), layout: Layout { scale: 1.0, level: 1 }, icon, sort: Rc::default(), collapsed: Rc::default(), on_change: Rc::default(), maxes: HashMap::new() }
+        Table { root, first, cols, sig: Vec::new(), live: HashMap::new(), layout: Layout { scale: 1.0, level: 1, compact: false }, icon, sort: Rc::default(), collapsed: Rc::default(), on_change: Rc::default(), maxes: HashMap::new() }
     }
 
     pub fn widget(&self) -> &gtk::Box {
@@ -380,6 +405,9 @@ impl Table {
                 }
                 Row::Item { key, cols, badge, .. } => {
                     if let Some(live) = self.live.get(&format!("I|{key}")) {
+                        if let Some((l, shown)) = &live.line {
+                            l.set_text(&compact_line(cols, shown));
+                        }
                         for (i, numeric, lbl, bar) in &live.cols {
                             let text = cols.get(*i).map(String::as_str).unwrap_or("");
                             lbl.set_text(text);
@@ -419,8 +447,9 @@ impl Table {
         let vis = self.visible();
         // Leading icons are dropped on narrow windows to leave room for the name.
         let chips = self.layout.level >= 1;
+        let compact = self.layout.compact;
 
-        if rows.iter().any(|r| matches!(r, Row::Item { .. })) {
+        if !compact && rows.iter().any(|r| matches!(r, Row::Item { .. })) {
             let head = gtk::Box::builder().spacing(GAP).css_classes(["vt-thead"]).build();
             let h0 = self.head_button(self.first, NAME_COL, 0, false);
             h0.set_hexpand(true);
@@ -501,24 +530,32 @@ impl Table {
                     }
                     head.append(&fold);
                     head.append(&gtk::Image::from_icon_name(icon));
-                    head.append(
-                        &gtk::Label::builder()
-                            .label(title)
-                            .xalign(0.0)
-                            .hexpand(true)
-                            .ellipsize(pango::EllipsizeMode::End)
-                            .css_classes(["vt-gtitle"])
-                            .build(),
-                    );
-                    let summary = gtk::Label::builder().css_classes(["dim-label", "vt-num", "caption"]).build();
-                    head.append(&summary);
+                    let title_l = gtk::Label::builder()
+                        .label(title)
+                        .xalign(0.0)
+                        .hexpand(true)
+                        .ellipsize(pango::EllipsizeMode::End)
+                        .css_classes(["vt-gtitle"])
+                        .build();
+                    let summary = gtk::Label::builder().xalign(0.0).css_classes(["dim-label", "vt-num", "caption"]).build();
+                    if compact {
+                        // The totals go under the title, so the buttons still fit beside it.
+                        let both = gtk::Box::builder().orientation(gtk::Orientation::Vertical).hexpand(true).build();
+                        summary.set_wrap(true);
+                        both.append(&title_l);
+                        both.append(&summary);
+                        head.append(&both);
+                    } else {
+                        head.append(&title_l);
+                        head.append(&summary);
+                    }
                     for b in buttons {
                         head.append(&make_btn(b));
                     }
                     c.append(&head);
                     self.root.append(&c);
                     card = Some(c);
-                    self.live.insert(format!("G|{key}"), Live { cols: vec![], badge: None, summary: Some(summary) });
+                    self.live.insert(format!("G|{key}"), Live { line: None, cols: vec![], badge: None, summary: Some(summary) });
                 }
                 Row::Item { key, name, sub, cols, badge, tip, buttons } => {
                     let c = card.get_or_insert_with(|| {
@@ -537,8 +574,10 @@ impl Table {
                     let top = gtk::Box::builder().spacing(8).build();
                     top.append(&name_l);
                     let badge_l = badge.as_ref().map(|(t, cls)| {
-                        let b = gtk::Label::builder().label(t).valign(gtk::Align::Center).css_classes(["vt-pill", cls]).build();
-                        top.append(&b);
+                        let b = gtk::Label::builder().label(t).valign(gtk::Align::Center).halign(gtk::Align::Start).css_classes(["vt-pill", cls]).build();
+                        if !compact {
+                            top.append(&b);
+                        }
                         b
                     });
                     let namebox = gtk::Box::builder()
@@ -561,6 +600,20 @@ impl Table {
                     if !tip.is_empty() {
                         namebox.set_tooltip_text(Some(tip));
                     }
+                    let value_line = compact.then(|| {
+                        let shown: Vec<(usize, &'static str)> = vis.iter().map(|(i, _, _, title)| (*i, *title)).collect();
+                        let l = gtk::Label::builder()
+                            .label(compact_line(cols, &shown))
+                            .xalign(0.0)
+                            .wrap(true)
+                            .css_classes(["caption", "vt-num"])
+                            .build();
+                        namebox.append(&l);
+                        if let Some(b) = &badge_l {
+                            namebox.append(b);
+                        }
+                        (l, shown)
+                    });
                     if chips {
                         let icon = (self.icon)(cols);
                         let chip = gtk::Image::builder()
@@ -576,7 +629,7 @@ impl Table {
                     line.append(&namebox);
 
                     let mut labels = Vec::new();
-                    for (i, w, numeric, _) in &vis {
+                    for (i, w, numeric, _) in vis.iter().filter(|_| !compact) {
                         let l = gtk::Label::builder()
                             .label(cols.get(*i).map(String::as_str).unwrap_or(""))
                             .xalign(if *numeric { 1.0 } else { 0.0 })
@@ -601,8 +654,11 @@ impl Table {
                         }
                     }
 
-                    let actions = gtk::Box::builder().spacing(6).valign(gtk::Align::Center).width_request(ACTIONS_W).build();
-                    actions.append(&gtk::Label::builder().hexpand(true).build());
+                    let actions = gtk::Box::builder().spacing(6).valign(gtk::Align::Center).build();
+                    if !compact {
+                        actions.set_width_request(ACTIONS_W);
+                        actions.append(&gtk::Label::builder().hexpand(true).build());
+                    }
                     actions.set_hexpand(false);
                     let menu: Vec<&Btn> = buttons.iter().filter(|b| b.icon.is_some()).collect();
                     if !menu.is_empty() {
@@ -613,7 +669,7 @@ impl Table {
                     }
                     line.append(&actions);
                     c.append(&line);
-                    self.live.insert(format!("I|{key}"), Live { cols: labels, badge: badge_l, summary: None });
+                    self.live.insert(format!("I|{key}"), Live { line: value_line, cols: labels, badge: badge_l, summary: None });
                 }
             }
         }
@@ -749,5 +805,13 @@ mod tests {
         assert_ne!(row_sig(&with("Stop", BtnKind::Danger, None)), row_sig(&with("Run", BtnKind::Danger, None)));
         assert_ne!(row_sig(&with("Stop", BtnKind::Danger, None)), row_sig(&with("Stop", BtnKind::Normal, None)));
         assert_ne!(row_sig(&with("Stop", BtnKind::Danger, None)), row_sig(&with("Stop", BtnKind::Danger, Some("x"))));
+    }
+
+    #[test]
+    fn phone_line_names_each_value_and_skips_unknown_ones() {
+        let cols: Vec<String> = ["Dev server", "5173", "3%", "412 MB", "-"].iter().map(|s| s.to_string()).collect();
+        let shown = [(1, "Port"), (2, "CPU"), (3, "Memory"), (4, "Uptime")];
+        assert_eq!(compact_line(&cols, &shown), "port 5173  \u{b7}  CPU 3%  \u{b7}  412 MB");
+        assert_eq!(compact_line(&[], &shown), "");
     }
 }

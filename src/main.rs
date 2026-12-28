@@ -28,7 +28,7 @@ use std::time::Duration;
 
 const PAGES: [&str; 7] = ["overview", "projects", "containers", "ports", "services", "history", "suspects"];
 /// The window's smallest size (set in app.rs). A screenshot cannot be smaller than this.
-const MIN_SIZE: (i32, i32) = (620, 480);
+const MIN_SIZE: (i32, i32) = (360, 480);
 const MAX_SIZE: (i32, i32) = (8192, 8192);
 
 const HELP: &str = "Vantage Monitor: see what is running on this computer.
@@ -44,7 +44,7 @@ With no options the window opens.
   --theme NAME          light, dark or system, for this run only
   --system              Show system services in the lists
   --screenshot FILE     Draw the window to a PNG file and exit
-  --size WxH            Window size for --screenshot, from 620x480 to 8192x8192
+  --size WxH            Window size for --screenshot, from 360x480 to 8192x8192
   -h, --help            Show this help
   -V, --version         Show the version";
 

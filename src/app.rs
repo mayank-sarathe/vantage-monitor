@@ -67,7 +67,9 @@ const PAGES: [(&str, &str, &str); 7] = [
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
-    /// 1060 px and under: sidebar slides over the page, fewer columns, cards in a 2×2 grid.
+    /// Under 600 px (a phone, or a thin side window): one column, two-line table rows.
+    Phone,
+    /// 600 to 1060 px (a tablet, or half a screen): sidebar slides over the page, fewer columns, cards in a 2×2 grid.
     Narrow,
     Normal,
     /// From 1280 px: wider columns plus an extra Uptime column.
@@ -111,6 +113,8 @@ struct W {
     badges: Vec<gtk::Label>,
     meters: [(gtk::ProgressBar, gtk::Label); 2],
     stack: gtk::Stack,
+    /// Card headers that stack their parts vertically on a phone.
+    heads: Vec<gtk::Box>,
     split: adw::Flap,
     toggle: gtk::ToggleButton,
     side_view: gtk::Box,
@@ -383,7 +387,7 @@ fn build_ui(app: &adw::Application) {
     let mut kpi = |title: &str| {
         let sub = gtk::Label::builder()
             .xalign(0.0)
-            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .wrap(true)
             .css_classes(["caption", "dim-label", "vt-num"])
             .build();
         let (card, value) = metric(title, &sub);
@@ -420,7 +424,7 @@ fn build_ui(app: &adw::Application) {
         chart.set_draw_func(move |a, cr, w, hh| history::draw_dual(a, cr, w as f64, hh as f64, &h.borrow(), r.get()));
     }
     let legend = gtk::Label::builder().xalign(0.0).hexpand(true).use_markup(true).css_classes(["caption"]).build();
-    let chart_seg = gtk::Box::builder().css_classes(["linked"]).valign(gtk::Align::Center).build();
+    let chart_seg = gtk::Box::builder().css_classes(["linked"]).valign(gtk::Align::Center).halign(gtk::Align::Start).build();
     let mut first_seg: Option<gtk::ToggleButton> = None;
     for (label, secs) in [("5 min", 300u64), ("1 hour", 3600), ("6 hours", 21_600)] {
         let b = gtk::ToggleButton::builder().label(label).active(secs == 300).css_classes(["vt-seg"]).build();
@@ -598,7 +602,7 @@ fn build_ui(app: &adw::Application) {
             for t in defs {
                 let subl = gtk::Label::builder()
                     .xalign(0.0)
-                    .ellipsize(gtk::pango::EllipsizeMode::End)
+                    .wrap(true)
                     .css_classes(["caption", "dim-label", "vt-num"])
                     .build();
                 let (card, value) = metric(t, &subl);
@@ -725,6 +729,7 @@ fn build_ui(app: &adw::Application) {
         .placeholder_text("Search this page")
         .primary_icon_name("system-search-symbolic")
         .css_classes(["vt-search"])
+        .width_chars(4)
         .hexpand(true)
         .build();
     header.set_title_widget(Some(&adw::Clamp::builder().maximum_size(420).tightening_threshold(260).hexpand(true).child(&search).build()));
@@ -768,7 +773,7 @@ fn build_ui(app: &adw::Application) {
         .icon_name(APP_ID)
         .default_width(w)
         .default_height(h)
-        .width_request(620)
+        .width_request(360)
         .height_request(480)
         .content(&root)
         .build();
@@ -828,6 +833,7 @@ fn build_ui(app: &adw::Application) {
             badges,
             meters,
             stack: stack.clone(),
+            heads: vec![chart_head.clone()],
             split: split.clone(),
             toggle: toggle.clone(),
             side_view: side_view.clone(),
@@ -910,7 +916,9 @@ fn build_ui(app: &adw::Application) {
     {
         let s = shared.clone();
         let mode_for = |width: i32| {
-            if width <= 1060 {
+            if width < 600 {
+                Mode::Phone
+            } else if width <= 1060 {
                 Mode::Narrow
             } else if width >= 1700 {
                 Mode::XWide
@@ -1058,10 +1066,18 @@ fn build_ui(app: &adw::Application) {
         // projects) to answer once, so the picture never shows "not read yet" as a result.
         let (win, sh) = (window.clone(), shared.clone());
         let tries = std::cell::Cell::new(0u32);
+        let drawn = std::cell::Cell::new(false);
         glib::timeout_add_seconds_local(4, move || {
             tries.set(tries.get() + 1);
             let last = tries.get() >= 8;
             let ready = sh.try_borrow().map(|a| a.bg.lock().map(|g| g.ready).unwrap_or(true)).unwrap_or(false);
+            // The sources answering is not the same as the window showing their answers:
+            // redraw once, then take the picture on the next tick.
+            if ready && !drawn.get() && !last {
+                drawn.set(true);
+                render(&sh);
+                return glib::ControlFlow::Continue;
+            }
             let outcome = if ready || last { capture(&win, &path) } else { None };
             match outcome {
                 Some(true) => {}
@@ -1094,24 +1110,27 @@ fn set_mode(shared: &Shared, mode: Mode) {
         }
         a.mode = mode;
         let layout = match mode {
-            Mode::Narrow => Layout { scale: 1.0, level: 0 },
-            Mode::Normal => Layout { scale: 1.0, level: 1 },
-            Mode::Wide | Mode::XWide => Layout { scale: 1.1, level: 2 },
+            Mode::Phone => Layout { scale: 1.0, level: 0, compact: true },
+            Mode::Narrow => Layout { scale: 1.0, level: 0, compact: false },
+            Mode::Normal => Layout { scale: 1.0, level: 1, compact: false },
+            Mode::Wide | Mode::XWide => Layout { scale: 1.1, level: 2, compact: false },
         };
+        let phone = mode == Mode::Phone;
+        let small = matches!(mode, Mode::Phone | Mode::Narrow);
         let app = &mut *a;
         for t in [&mut app.t_over, &mut app.t_proj, &mut app.t_cont, &mut app.t_ports, &mut app.t_svc, &mut app.t_susp] {
             t.set_layout(layout);
         }
-        place_cards(&app.w.cards_grid, &app.w.cards, mode == Mode::Narrow);
+        place_cards(&app.w.cards_grid, &app.w.cards, small);
         // The side column of panels needs a very wide window; otherwise they sit under the chart.
         let dash_level = match mode {
-            Mode::Narrow => 0,
+            Mode::Phone | Mode::Narrow => 0,
             Mode::XWide => 2,
             _ => 1,
         };
         place_dash(&app.w.dash, &app.w.dash_items, dash_level);
         for k in &app.w.page_kpis {
-            place_cards(&k.grid, &k.cards, mode == Mode::Narrow);
+            place_cards(&k.grid, &k.cards, small);
         }
         if matches!(mode, Mode::Wide | Mode::XWide) {
             app.ctx.window.add_css_class("vt-wide");
@@ -1119,18 +1138,25 @@ fn set_mode(shared: &Shared, mode: Mode) {
             app.ctx.window.remove_css_class("vt-wide");
         }
         // Sidebar: fixed beside the page, or folded away behind the toggle on a narrow window.
-        let narrow = mode == Mode::Narrow;
+        let narrow = small;
+        for h in &app.w.heads {
+            h.set_orientation(if phone { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal });
+        }
         app.w.split.set_fold_policy(if narrow { adw::FlapFoldPolicy::Always } else { adw::FlapFoldPolicy::Never });
         app.w.split.set_reveal_flap(!narrow);
         app.w.toggle.set_visible(narrow);
         app.w.header.set_show_start_title_buttons(narrow);
         app.w.side_view.set_width_request(match mode {
-            Mode::Narrow => 250,
+            Mode::Phone | Mode::Narrow => 250,
             Mode::Normal => 220,
             Mode::Wide => 250,
             Mode::XWide => 300,
         });
-        let m = if mode == Mode::Narrow { 16 } else { 28 };
+        let m = match mode {
+            Mode::Phone => 10,
+            Mode::Narrow => 16,
+            _ => 28,
+        };
         for c in &app.w.contents {
             c.set_margin_start(m);
             c.set_margin_end(m);

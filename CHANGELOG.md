@@ -3,6 +3,19 @@
 All notable changes to Vantage Monitor are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- A phone layout for windows under 600 px: two-line table rows, stacked headings. The window
+  can now be 360 px wide (it was 620).
+- `scripts/screenshots.sh` takes the README pictures from demo data in a container.
+
+### Changed
+- Card captions wrap instead of being cut off.
+
+### Fixed
+- `--screenshot` could capture a page before it showed the data it had just received.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

@@ -55,7 +55,7 @@ detached from Vantage Monitor and inherit the user's login environment (nvm, asd
 polkit shows its own dialog.
 
 **Responsive layout.** A zero-height strip across the top of the window reports its width on
-every resize. Three thresholds (1060, 1280 and 1700 px) select one of four layouts, which change
+every resize. Four thresholds (600, 1060, 1280 and 1700 px) select one of five layouts, which change
 the sidebar, which columns show, and how the overview panels are arranged. This replaces
 libadwaita's breakpoints, which need 1.4. Column widths are fixed so they line up across groups
 and do not shift as data changes.
