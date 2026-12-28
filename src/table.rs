@@ -618,3 +618,137 @@ impl Table {
         }
     }
 }
+
+// Append to src/table.rs. No change to the module is needed for these.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(key: &str, name: &str, cols: &[&str]) -> Row {
+        Row::Item { key: key.into(), name: name.into(), sub: None, cols: cols.iter().map(|s| s.to_string()).collect(), badge: None, tip: String::new(), buttons: vec![] }
+    }
+
+    #[test]
+    fn values_percent() {
+        assert_eq!(value_of("12%"), Some((12.0, '%')));
+        assert_eq!(value_of(" 0.5% "), Some((0.5, '%')));
+        assert_eq!(value_of("250%"), Some((250.0, '%')));
+        assert_eq!(value_of("%"), None);
+        assert_eq!(value_of("abc%"), None);
+    }
+
+    #[test]
+    fn values_sizes_are_in_kb() {
+        assert_eq!(value_of("12 KB"), Some((12.0, 'k')));
+        assert_eq!(value_of("300 MB"), Some((307_200.0, 'k')));
+        assert_eq!(value_of("1.5 GB"), Some((1_572_864.0, 'k')));
+        assert_eq!(value_of("lots MB"), None);
+    }
+
+    #[test]
+    fn values_durations_are_in_minutes() {
+        assert_eq!(value_of("0 min"), Some((0.0, 't')));
+        assert_eq!(value_of("59 min"), Some((59.0, 't')));
+        assert_eq!(value_of("1 h 5 min"), Some((65.0, 't')));
+        assert_eq!(value_of("2 d 3 h"), Some((3060.0, 't')));
+    }
+
+    #[test]
+    fn values_agree_with_the_formatters() {
+        // Sorting only works if every text the formatters produce can be read back.
+        use crate::collect::{fmt_dur, fmt_kb};
+        let mut last = -1.0;
+        for kb in [0u64, 1, 1023, 1024, 500_000, 1_048_575, 1_048_576, 9_000_000, u64::MAX / 2] {
+            let (v, unit) = value_of(&fmt_kb(kb)).unwrap_or_else(|| panic!("{} is not readable", fmt_kb(kb)));
+            assert_eq!(unit, 'k');
+            assert!(v >= last, "{} sorts below a smaller size", fmt_kb(kb));
+            last = v;
+        }
+        let mut last = -1.0;
+        for secs in [0u64, 59, 60, 3599, 3600, 86_399, 86_400, 1_000_000, u64::MAX] {
+            let (v, unit) = value_of(&fmt_dur(secs)).unwrap_or_else(|| panic!("{} is not readable", fmt_dur(secs)));
+            assert_eq!(unit, 't');
+            assert!(v >= last, "{} sorts below a shorter time", fmt_dur(secs));
+            last = v;
+        }
+    }
+
+    #[test]
+    fn values_plain_numbers_and_text() {
+        assert_eq!(value_of("42"), Some((42.0, 'n')));
+        assert_eq!(value_of("3000, 3001"), Some((3000.0, 'n')));
+        for text in ["", "-", "node", "enabled", "Dev server", "my dog", "api (node)"] {
+            assert_eq!(value_of(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    #[ignore = "BUG table.rs:105: 'NaN%' and 'inf%' are read as numbers; the sort at table.rs:292 then has no consistent order, which sort_by may answer with a panic"]
+    fn values_are_always_finite() {
+        for text in ["NaN%", "inf%", "-inf%", "NaN", "inf MB"] {
+            assert!(value_of(text).map_or(true, |(v, _)| v.is_finite()), "{text:?}");
+        }
+    }
+
+    #[test]
+    #[ignore = "BUG table.rs:112: a name such as '5 dogs' or '3 days left' is read as a duration, so it sorts as a number in the Name column"]
+    fn values_do_not_read_ordinary_names_as_durations() {
+        assert_eq!(value_of("5 dogs"), None);
+        assert_eq!(value_of("3 days left"), None);
+    }
+
+    #[test]
+    fn heat_thresholds() {
+        assert_eq!(heat("14%"), None);
+        assert_eq!(heat("15%"), Some("heat-warm"));
+        assert_eq!(heat("49%"), Some("heat-warm"));
+        assert_eq!(heat("50%"), Some("heat-hot"));
+        assert_eq!(heat("599 MB"), None);
+        assert_eq!(heat("600 MB"), Some("heat-warm"));
+        assert_eq!(heat("1.9 GB"), Some("heat-warm"));
+        assert_eq!(heat("2.0 GB"), Some("heat-hot"));
+        // Times, counts and text are never coloured.
+        for calm in ["99 min", "5 d 2 h", "8080", "-", "", "enabled"] {
+            assert_eq!(heat(calm), None, "{calm:?}");
+        }
+    }
+
+    #[test]
+    fn classes() {
+        assert!(cell_classes(false, "99%").is_empty());
+        assert_eq!(cell_classes(true, "3%"), ["vt-num"]);
+        assert_eq!(cell_classes(true, "99%"), ["vt-num", "heat-hot"]);
+    }
+
+    #[test]
+    fn cell_texts() {
+        let r = item("k", "api", &["Dev server", "3000"]);
+        assert_eq!(cell_text(&r, NAME_COL), "api");
+        assert_eq!(cell_text(&r, 0), "Dev server");
+        assert_eq!(cell_text(&r, 1), "3000");
+        assert_eq!(cell_text(&r, 2), "");
+        assert_eq!(cell_text(&Row::Note("n".into()), 0), "");
+    }
+
+    #[test]
+    fn signature_ignores_live_numbers_but_not_structure() {
+        // Changing numbers must update cells in place; only a change of shape rebuilds the table.
+        assert_eq!(row_sig(&item("k", "api", &["1%", "10 MB"])), row_sig(&item("k", "api", &["99%", "2.0 GB"])));
+        assert_ne!(row_sig(&item("k", "api", &[])), row_sig(&item("k2", "api", &[])));
+        assert_ne!(row_sig(&item("k", "api", &[])), row_sig(&item("k", "web", &[])));
+        assert_ne!(row_sig(&Row::Note("a".into())), row_sig(&Row::Note("b".into())));
+        let with = |label: &str, kind, icon| Row::Item {
+            key: "k".into(),
+            name: "api".into(),
+            sub: None,
+            cols: vec![],
+            badge: None,
+            tip: String::new(),
+            buttons: vec![Btn { label: label.into(), kind, icon, cb: Rc::new(|| {}) }],
+        };
+        assert_ne!(row_sig(&with("Stop", BtnKind::Danger, None)), row_sig(&item("k", "api", &[])));
+        assert_ne!(row_sig(&with("Stop", BtnKind::Danger, None)), row_sig(&with("Run", BtnKind::Danger, None)));
+        assert_ne!(row_sig(&with("Stop", BtnKind::Danger, None)), row_sig(&with("Stop", BtnKind::Normal, None)));
+        assert_ne!(row_sig(&with("Stop", BtnKind::Danger, None)), row_sig(&with("Stop", BtnKind::Danger, Some("x"))));
+    }
+}

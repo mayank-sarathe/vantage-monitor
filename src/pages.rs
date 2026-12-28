@@ -776,3 +776,103 @@ pub fn page_stats(d: &Data, page: &str) -> Vec<(String, String)> {
         _ => Vec::new(),
     }
 }
+
+// Append to src/pages.rs. No change to the module is needed for these.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn local_addresses() {
+        for local in ["127.0.0.1", "127.0.0.53", "127.255.255.254", "::1", "::ffff:127.0.0.1", "localhost"] {
+            assert!(is_local(local), "{local} can only be reached from this computer");
+        }
+    }
+
+    #[test]
+    fn addresses_other_devices_can_reach() {
+        for open in ["0.0.0.0", "::", "192.168.1.20", "10.0.0.5", "172.17.0.1", "::ffff:192.168.1.20", "::ffff:0.0.0.0", "fe80::1", "2001:db8::1", "12.7.0.1", "1.127.0.1"] {
+            assert!(!is_local(open), "{open} is reachable from the network");
+        }
+    }
+
+    #[test]
+    fn unknown_address_is_treated_as_exposed() {
+        // The safe side: something Vantage could not read is never called "local only".
+        assert!(!is_local("?"));
+        assert!(!is_local(""));
+    }
+
+    #[test]
+    fn suspect_rule() {
+        assert!(is_suspect(SUSPECT_SECS, 0.0));
+        assert!(is_suspect(SUSPECT_SECS, 0.99));
+        assert!(is_suspect(u64::MAX, 0.5));
+        // Too young, or busy enough.
+        assert!(!is_suspect(SUSPECT_SECS - 1, 0.0));
+        assert!(!is_suspect(0, 0.0));
+        assert!(!is_suspect(SUSPECT_SECS, SUSPECT_CPU));
+        assert!(!is_suspect(u64::MAX, 100.0));
+        // A number that could not be worked out never accuses anything.
+        assert!(!is_suspect(u64::MAX, f32::NAN));
+        assert!(!is_suspect(u64::MAX, f32::INFINITY));
+    }
+
+    #[test]
+    fn web_ports() {
+        assert_eq!(web_port(&[5432, 3000, 8080]), Some(3000));
+        assert_eq!(web_port(&[80]), Some(80));
+        assert_eq!(web_port(&[22, 25, 1025, 3306, 5432, 6379, 27017]), None);
+        assert_eq!(web_port(&[]), None);
+    }
+
+    #[test]
+    fn port_lists() {
+        assert_eq!(ports_txt(&[]), "-");
+        assert_eq!(ports_txt(&[80]), "80");
+        assert_eq!(ports_txt(&[80, 443, 65535]), "80, 443, 65535");
+    }
+
+    #[test]
+    fn search() {
+        assert!(hit("", &[]));
+        assert!(hit("", &["anything"]));
+        assert!(hit("api", &["web", "My-API (node)"]));
+        assert!(hit("3000", &["node", "3000, 3001"]));
+        assert!(!hit("api", &[]));
+        assert!(!hit("api", &["web", "db"]));
+        // The caller passes the search text in lower case; upper case never matches.
+        assert!(!hit("API", &["My-API"]));
+        // Text that would be special in a pattern is only text here.
+        assert!(hit(".*", &["a.*b"]));
+        assert!(!hit(".*", &["anything"]));
+    }
+
+    #[test]
+    fn percent() {
+        assert_eq!(pct(0.0), "0%");
+        assert_eq!(pct(12.4), "12%");
+        assert_eq!(pct(99.6), "100%");
+        assert_eq!(pct(250.0), "250%");
+    }
+
+    #[test]
+    #[ignore = "BUG pages.rs:29: negative zero prints as '-0%'. An empty f32 sum is -0.0 on Rust 1.83 and later; services already works around it at pages.rs:773"]
+    fn percent_never_shows_minus_zero() {
+        assert_eq!(pct(-0.0), "0%");
+        assert_eq!(pct(Vec::<f32>::new().into_iter().sum()), "0%");
+    }
+
+    #[test]
+    fn folder_containment() {
+        let dir = Path::new("/p/shop");
+        assert!(under(&Some(PathBuf::from("/p/shop")), dir));
+        assert!(under(&Some(PathBuf::from("/p/shop/api/src")), dir));
+        assert!(!under(&None, dir));
+        assert!(!under(&Some(PathBuf::from("/p")), dir));
+        // A neighbour whose name only starts the same is a different project.
+        assert!(!under(&Some(PathBuf::from("/p/shop-admin")), dir));
+        assert!(!under(&Some(PathBuf::from("/p/shop2/api")), dir));
+    }
+}

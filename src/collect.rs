@@ -244,9 +244,15 @@ fn read_uptime() -> f64 {
 /// 2. the nearest ancestor with a `.git` folder,
 /// 3. the nearest ancestor with a project file such as package.json or Cargo.toml.
 pub fn find_project(cwd: &Path) -> Option<Project> {
-    // The configured projects directory comes first, whatever it is called.
     let root = crate::projects::projects_root();
-    if let Ok(rest) = cwd.strip_prefix(&root) {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    find_project_in(cwd, &root, home.as_deref())
+}
+
+/// The rules of `find_project`, with the projects folder and the home folder passed in.
+pub fn find_project_in(cwd: &Path, root: &Path, home: Option<&Path>) -> Option<Project> {
+    // The configured projects directory comes first, whatever it is called.
+    if let Ok(rest) = cwd.strip_prefix(root) {
         if let Some(first) = rest.components().next() {
             let name = first.as_os_str().to_string_lossy().into_owned();
             return Some((name.clone(), root.join(name)));
@@ -261,11 +267,10 @@ pub fn find_project(cwd: &Path) -> Option<Project> {
             return Some((name, root));
         }
     }
-    let home = std::env::var_os("HOME").map(PathBuf::from);
     let mut git: Option<&Path> = None;
     let mut marker: Option<&Path> = None;
     for a in cwd.ancestors() {
-        if a == Path::new("/") || Some(a) == home.as_deref() {
+        if a == Path::new("/") || Some(a) == home {
             break;
         }
         if git.is_none() && a.join(".git").exists() {
@@ -373,6 +378,11 @@ fn well_known(port: u16) -> Option<&'static str> {
 
 fn read_cmdline(pid: u32) -> String {
     let Ok(b) = fs::read(format!("/proc/{pid}/cmdline")) else { return String::new() };
+    join_cmdline(&b)
+}
+
+/// Turns the NUL-separated bytes of /proc/PID/cmdline into one line, cut at 160 characters.
+fn join_cmdline(b: &[u8]) -> String {
     let s: Vec<String> = b
         .split(|&c| c == 0)
         .filter(|p| !p.is_empty())
@@ -388,6 +398,11 @@ fn read_cmdline(pid: u32) -> String {
 /// Returns (port, bind address, socket inode) for sockets in LISTEN state.
 fn parse_net(path: &str, v6: bool) -> Vec<(u16, String, u64)> {
     let Ok(text) = fs::read_to_string(path) else { return Vec::new() };
+    parse_net_text(&text, v6)
+}
+
+/// Parses the text of /proc/net/tcp or /proc/net/tcp6. The first line is a header.
+fn parse_net_text(text: &str, v6: bool) -> Vec<(u16, String, u64)> {
     let mut out = Vec::new();
     for line in text.lines().skip(1) {
         let f: Vec<&str> = line.split_whitespace().collect();
@@ -454,6 +469,11 @@ fn kb_of(line: &str) -> u64 {
 /// (busy ticks, total ticks) summed over all CPUs.
 fn read_cpu_times() -> (u64, u64) {
     let Ok(t) = fs::read_to_string("/proc/stat") else { return (0, 0) };
+    parse_cpu_times(&t)
+}
+
+/// Parses the first ("cpu") line of /proc/stat.
+fn parse_cpu_times(t: &str) -> (u64, u64) {
     let Some(line) = t.lines().next() else { return (0, 0) };
     let v: Vec<u64> = line.split_whitespace().skip(1).take(8).filter_map(|x| x.parse().ok()).collect();
     if v.len() < 5 {
@@ -464,15 +484,18 @@ fn read_cpu_times() -> (u64, u64) {
 }
 
 fn read_meminfo() -> (u64, u64) {
+    parse_meminfo(&fs::read_to_string("/proc/meminfo").unwrap_or_default())
+}
+
+/// (MemTotal, MemAvailable) in KB from the text of /proc/meminfo.
+fn parse_meminfo(t: &str) -> (u64, u64) {
     let mut total = 0;
     let mut avail = 0;
-    if let Ok(t) = fs::read_to_string("/proc/meminfo") {
-        for l in t.lines() {
-            if l.starts_with("MemTotal:") {
-                total = kb_of(l);
-            } else if l.starts_with("MemAvailable:") {
-                avail = kb_of(l);
-            }
+    for l in t.lines() {
+        if l.starts_with("MemTotal:") {
+            total = kb_of(l);
+        } else if l.starts_with("MemAvailable:") {
+            avail = kb_of(l);
         }
     }
     (total, avail)
@@ -521,9 +544,395 @@ pub fn fmt_dur(secs: u64) -> String {
 }
 
 pub fn short_path(p: &Path) -> String {
+    short_path_in(p, std::env::var("HOME").ok().as_deref())
+}
+
+/// `short_path` with the home folder passed in.
+fn short_path_in(p: &Path, home: Option<&str>) -> String {
     let s = p.to_string_lossy().into_owned();
-    match std::env::var("HOME") {
-        Ok(h) if s.starts_with(&h) => format!("~{}", &s[h.len()..]),
+    match home {
+        Some(h) if s.starts_with(h) => format!("~{}", &s[h.len()..]),
         _ => s,
+    }
+}
+
+// Append to src/collect.rs (needs patches/collect.rs.diff applied first).
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A /proc/PID/stat line. Fields after the name: state, ppid, ... utime (11), stime (12),
+    /// ... starttime (19), vsize (20), rss (21), counted from zero after the closing bracket.
+    fn stat_line(comm: &str, utime: &str, stime: &str, start: &str, rss: &str) -> String {
+        format!("4242 ({comm}) S 1 4242 4242 0 -1 4194304 500 0 0 0 {utime} {stime} 0 0 20 0 1 0 {start} 10000000 {rss} 18446744073709551615 1 1 0 0 0 0 0 0 0 0 0 0 17 3 0 0 0 0 0")
+    }
+
+    /// A fresh, empty folder for one test.
+    fn tmp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("vantage-collect-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    // ------------------------------------------------------------ parse_stat
+
+    #[test]
+    fn stat_plain() {
+        let s = parse_stat(&stat_line("bash", "7", "3", "12345", "250")).unwrap();
+        assert_eq!((s.comm.as_str(), s.ticks, s.start_ticks, s.rss_pages), ("bash", 10, 12345, 250));
+    }
+
+    #[test]
+    fn stat_name_with_spaces_and_brackets() {
+        let s = parse_stat(&stat_line("Web Content (pid 7)", "1", "2", "3", "4")).unwrap();
+        assert_eq!(s.comm, "Web Content (pid 7)");
+        assert_eq!((s.ticks, s.start_ticks, s.rss_pages), (3, 3, 4));
+    }
+
+    #[test]
+    fn stat_name_that_imitates_the_fields() {
+        // A process may call itself anything, including text that looks like the rest of the line.
+        let s = parse_stat(&stat_line("x) S 1 1 1 0 -1 0 0 0 0 0 999 999 (", "5", "6", "70", "80")).unwrap();
+        assert_eq!((s.ticks, s.start_ticks, s.rss_pages), (11, 70, 80));
+    }
+
+    #[test]
+    fn stat_truncated_or_empty_is_none() {
+        for bad in ["", "42", "42 (bash", "42 (bash)", "42 (bash) ", "42 (bash) S 1 2 3", ") ("] {
+            assert!(parse_stat(bad).is_none(), "{bad:?} should not parse");
+        }
+    }
+
+    #[test]
+    fn stat_non_numeric_field_is_none() {
+        assert!(parse_stat(&stat_line("a", "x", "3", "4", "5")).is_none());
+        assert!(parse_stat(&stat_line("a", "1", "3", "-4", "5")).is_none());
+        assert!(parse_stat(&stat_line("a", "1", "3", "4", "99999999999999999999999")).is_none());
+    }
+
+    #[test]
+    #[ignore = "BUG collect.rs:223: utime + stime is an unchecked add; overflows (panics in debug, wraps in release)"]
+    fn stat_huge_tick_counts_do_not_overflow() {
+        let max = u64::MAX.to_string();
+        let s = parse_stat(&stat_line("a", &max, "1", "4", "5"));
+        assert!(s.is_none() || s.unwrap().ticks == u64::MAX);
+    }
+
+    // ------------------------------------------------------------ /proc/net/tcp
+
+    const TCP_HEAD: &str = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n";
+
+    fn tcp_line(local: &str, state: &str, inode: &str) -> String {
+        format!("   0: {local} 00000000:0000 {state} 00000000:00000000 00:00000000 00000000  1000        0 {inode} 1 0000000000000000 100 0 0 10 0\n")
+    }
+
+    #[test]
+    fn net_listening_v4() {
+        let text = format!("{TCP_HEAD}{}{}", tcp_line("0100007F:1F90", "0A", "111"), tcp_line("00000000:0050", "0A", "222"));
+        assert_eq!(parse_net_text(&text, false), vec![(8080, "127.0.0.1".to_string(), 111), (80, "0.0.0.0".to_string(), 222)]);
+    }
+
+    #[test]
+    fn net_skips_sockets_that_are_not_listening() {
+        let text = format!("{TCP_HEAD}{}{}", tcp_line("0100007F:1F90", "01", "111"), tcp_line("0100007F:0BB8", "06", "222"));
+        assert!(parse_net_text(&text, false).is_empty());
+    }
+
+    #[test]
+    fn net_listening_v6() {
+        let text = format!(
+            "{TCP_HEAD}{}{}{}",
+            tcp_line("00000000000000000000000001000000:0BB8", "0A", "1"),
+            tcp_line("00000000000000000000000000000000:01BB", "0A", "2"),
+            tcp_line("0000000000000000FFFF00000100007F:1388", "0A", "3"),
+        );
+        let got = parse_net_text(&text, true);
+        assert_eq!(got, vec![(3000, "::1".to_string(), 1), (443, "::".to_string(), 2), (5000, "::ffff:127.0.0.1".to_string(), 3)]);
+    }
+
+    #[test]
+    fn net_v4_mapped_loopback_counts_as_local() {
+        // The whole chain the Ports page relies on: kernel hex -> text -> is_local.
+        assert!(crate::pages::is_local(&fmt_v6("0000000000000000FFFF00000100007F")));
+        assert!(!crate::pages::is_local(&fmt_v6("0000000000000000FFFF00000501A8C0")));
+        assert!(crate::pages::is_local(&fmt_v6("00000000000000000000000001000000")));
+        assert!(!crate::pages::is_local(&fmt_v6("00000000000000000000000000000000")));
+    }
+
+    #[test]
+    fn net_malformed_lines_are_skipped() {
+        let text = format!(
+            "{TCP_HEAD}   0: 0100007F:1F90 00000000:0000 0A\n{}{}{}{}\n\n",
+            tcp_line("0100007F1F90", "0A", "1"),   // no colon
+            tcp_line("0100007F:ZZZZ", "0A", "2"),  // port is not hex
+            tcp_line("0100007F:1FFFF", "0A", "3"), // port too large
+            tcp_line("0100007F:0016", "0A", "x"),  // inode is not a number
+        );
+        assert!(parse_net_text(&text, false).is_empty());
+    }
+
+    #[test]
+    fn net_empty_and_header_only() {
+        assert!(parse_net_text("", false).is_empty());
+        assert!(parse_net_text(TCP_HEAD, true).is_empty());
+    }
+
+    #[test]
+    fn net_bad_address_becomes_question_mark_but_port_is_kept() {
+        let text = format!("{TCP_HEAD}{}", tcp_line("XYZ:0016", "0A", "9"));
+        assert_eq!(parse_net_text(&text, false), vec![(22, "?".to_string(), 9)]);
+    }
+
+    // ------------------------------------------------------------ addresses
+
+    #[test]
+    fn v4_addresses() {
+        assert_eq!(fmt_v4("0100007F"), "127.0.0.1");
+        assert_eq!(fmt_v4("00000000"), "0.0.0.0");
+        assert_eq!(fmt_v4("0101A8C0"), "192.168.1.1");
+        assert_eq!(fmt_v4("FFFFFFFF"), "255.255.255.255");
+        assert_eq!(fmt_v4(""), "?");
+        assert_eq!(fmt_v4("nothex!!"), "?");
+        assert_eq!(fmt_v4("0100007F00"), "?");
+    }
+
+    #[test]
+    fn v6_addresses() {
+        assert_eq!(fmt_v6("00000000000000000000000001000000"), "::1");
+        assert_eq!(fmt_v6("B80D0120000000000000000001000000"), "2001:db8::1");
+        assert_eq!(fmt_v6("000080FE00000000FF005450FE123456"), "fe80::5054:ff:5634:12fe");
+        assert_eq!(fmt_v6(""), "?");
+        assert_eq!(fmt_v6("0100007F"), "?");
+        assert_eq!(fmt_v6("0000000000000000000000000100000G"), "?");
+    }
+
+    #[test]
+    #[ignore = "BUG collect.rs:419: slices by byte offset; 32 bytes of non-ASCII text panic on a char boundary"]
+    fn v6_non_ascii_does_not_panic() {
+        let s = format!("{}ab", "\u{20ac}".repeat(10));
+        assert_eq!(s.len(), 32);
+        assert_eq!(fmt_v6(&s), "?");
+    }
+
+    // ------------------------------------------------------------ sizes and durations
+
+    #[test]
+    fn sizes() {
+        assert_eq!(fmt_kb(0), "0 KB");
+        assert_eq!(fmt_kb(1023), "1023 KB");
+        assert_eq!(fmt_kb(1024), "1 MB");
+        assert_eq!(fmt_kb(1_048_575), "1023 MB");
+        assert_eq!(fmt_kb(1_048_576), "1.0 GB");
+        assert_eq!(fmt_kb(16 * 1_048_576 + 524_288), "16.5 GB");
+        assert!(fmt_kb(u64::MAX).ends_with(" GB"));
+    }
+
+    #[test]
+    fn durations() {
+        assert_eq!(fmt_dur(0), "0 min");
+        assert_eq!(fmt_dur(59), "0 min");
+        assert_eq!(fmt_dur(60), "1 min");
+        assert_eq!(fmt_dur(3599), "59 min");
+        assert_eq!(fmt_dur(3600), "1 h 0 min");
+        assert_eq!(fmt_dur(86_399), "23 h 59 min");
+        assert_eq!(fmt_dur(86_400), "1 d 0 h");
+        assert_eq!(fmt_dur(90_000), "1 d 1 h");
+        assert!(fmt_dur(u64::MAX).contains(" d "));
+    }
+
+    #[test]
+    fn durations_round_trip_through_the_table_sorter() {
+        // table::value_of turns the text back into minutes for sorting. The two must agree.
+        for secs in [0u64, 60, 3600, 5400, 86_400, 90_000, 400_000] {
+            let text = fmt_dur(secs);
+            assert!(text.split_whitespace().count() % 2 == 0, "{text:?} must stay in number-unit pairs");
+        }
+    }
+
+    // ------------------------------------------------------------ names
+
+    #[test]
+    fn kinds() {
+        for dev in ["node", "nodejs", "npm exec", "next-server", "vite", "python3.12", "php-fpm8.3", "java", "ruby", "deno", "bun", "uvicorn", "gunicorn"] {
+            assert_eq!(kind_of(dev), "Dev server", "{dev}");
+        }
+        for app in ["", "nginx", "postgres", "Node", "code", "firefox", "sshd"] {
+            assert_eq!(kind_of(app), "App", "{app}");
+        }
+    }
+
+    #[test]
+    #[ignore = "BUG collect.rs:354: prefix match calls unrelated desktop programs dev servers, so they can show up as Suspects"]
+    fn kinds_do_not_match_on_a_bare_prefix() {
+        for app in ["nextcloud", "phpstorm", "rubymine", "bundle-helper-not-bun", "javaws-settings", "nodepad"] {
+            assert_eq!(kind_of(app), "App", "{app}");
+        }
+    }
+
+    #[test]
+    fn well_known_ports() {
+        assert_eq!(well_known(22), Some("SSH server"));
+        assert_eq!(well_known(80), well_known(443));
+        assert_eq!(well_known(8080), None);
+        assert_eq!(well_known(0), None);
+    }
+
+    #[test]
+    fn command_lines() {
+        assert_eq!(join_cmdline(b"node\0server.js\0--port\x003000\0"), "node server.js --port 3000");
+        assert_eq!(join_cmdline(b""), "");
+        assert_eq!(join_cmdline(b"\0\0\0"), "");
+        assert_eq!(join_cmdline(b"a\xff\xfeb\0"), "a\u{fffd}\u{fffd}b");
+        let exact = "x".repeat(160);
+        assert_eq!(join_cmdline(exact.as_bytes()), exact);
+        let long = join_cmdline("\u{e9}".repeat(500).as_bytes());
+        assert_eq!(long.chars().count(), 161);
+        assert!(long.ends_with('\u{2026}'));
+    }
+
+    // ------------------------------------------------------------ /proc/stat and meminfo
+
+    #[test]
+    fn cpu_times() {
+        assert_eq!(parse_cpu_times("cpu  100 0 50 800 50 0 0 0 0 0\ncpu0 1 2 3 4 5 6 7 8 0 0\n"), (150, 1000));
+        assert_eq!(parse_cpu_times("cpu 0 0 0 0 0 0 0 0 0 0\n"), (0, 0));
+        assert_eq!(parse_cpu_times(""), (0, 0));
+        assert_eq!(parse_cpu_times("cpu 1 2 3\n"), (0, 0));
+        assert_eq!(parse_cpu_times("garbage\n"), (0, 0));
+    }
+
+    #[test]
+    fn meminfo() {
+        let text = "MemTotal:       16000000 kB\nMemFree:         1000000 kB\nMemAvailable:    9000000 kB\nBuffers:          100 kB\n";
+        assert_eq!(parse_meminfo(text), (16_000_000, 9_000_000));
+        assert_eq!(parse_meminfo(""), (0, 0));
+        assert_eq!(parse_meminfo("MemTotal:\nMemAvailable: lots kB\n"), (0, 0));
+        assert_eq!(parse_meminfo("MemTotal: 18446744073709551615 kB\n"), (u64::MAX, 0));
+        assert_eq!(kb_of("VmRSS:\t   51234 kB"), 51234);
+        assert_eq!(kb_of("VmRSS:"), 0);
+        assert_eq!(kb_of(""), 0);
+    }
+
+    // ------------------------------------------------------------ short_path
+
+    #[test]
+    fn short_paths() {
+        assert_eq!(short_path_in(Path::new("/home/u/code/app"), Some("/home/u")), "~/code/app");
+        assert_eq!(short_path_in(Path::new("/home/u"), Some("/home/u")), "~");
+        assert_eq!(short_path_in(Path::new("/srv/www"), Some("/home/u")), "/srv/www");
+        assert_eq!(short_path_in(Path::new("/srv/www"), None), "/srv/www");
+    }
+
+    #[test]
+    #[ignore = "BUG collect.rs:526: compares text, not path components, so /home/user2 is shortened with /home/user"]
+    fn short_path_needs_a_whole_component() {
+        assert_eq!(short_path_in(Path::new("/home/user2/app"), Some("/home/user")), "/home/user2/app");
+    }
+
+    #[test]
+    #[ignore = "BUG collect.rs:526: an empty HOME puts a tilde in front of every path"]
+    fn short_path_with_empty_home() {
+        assert_eq!(short_path_in(Path::new("/etc/hosts"), Some("")), "/etc/hosts");
+    }
+
+    // ------------------------------------------------------------ find_project
+
+    #[test]
+    fn project_under_the_projects_folder() {
+        let root = Path::new("/data/work");
+        let got = find_project_in(Path::new("/data/work/shop/api/src"), root, None);
+        assert_eq!(got, Some(("shop".to_string(), PathBuf::from("/data/work/shop"))));
+        // The folder itself is not a project.
+        assert_eq!(find_project_in(Path::new("/data/work"), root, Some(Path::new("/data"))), None);
+    }
+
+    #[test]
+    fn project_under_any_folder_called_projects() {
+        let got = find_project_in(Path::new("/mnt/x/Projects/blog/site"), Path::new("/nowhere"), None);
+        assert_eq!(got, Some(("blog".to_string(), PathBuf::from("/mnt/x/Projects/blog"))));
+        let got = find_project_in(Path::new("/mnt/x/projects/a b (c)"), Path::new("/nowhere"), None);
+        assert_eq!(got, Some(("a b (c)".to_string(), PathBuf::from("/mnt/x/projects/a b (c)"))));
+    }
+
+    #[test]
+    fn project_from_git_and_marker_files() {
+        let t = tmp("find");
+        fs::create_dir_all(t.join("repo/.git")).unwrap();
+        fs::create_dir_all(t.join("repo/pkg/src")).unwrap();
+        fs::write(t.join("repo/pkg/package.json"), "{}").unwrap();
+        fs::create_dir_all(t.join("loose/src")).unwrap();
+        fs::write(t.join("loose/Cargo.toml"), "").unwrap();
+        fs::create_dir_all(t.join("plain/deep")).unwrap();
+        let (root, home) = (Path::new("/nowhere"), Some(t.as_path()));
+
+        // The git folder wins over a nearer project file.
+        assert_eq!(find_project_in(&t.join("repo/pkg/src"), root, home), Some(("repo".to_string(), t.join("repo"))));
+        assert_eq!(find_project_in(&t.join("loose/src"), root, home), Some(("loose".to_string(), t.join("loose"))));
+        assert_eq!(find_project_in(&t.join("plain/deep"), root, home), None);
+        // A folder that does not exist is simply not a project.
+        assert_eq!(find_project_in(&t.join("gone/away"), root, home), None);
+        let _ = fs::remove_dir_all(&t);
+    }
+
+    #[test]
+    fn project_search_stops_at_home() {
+        // A dotfiles repository in the home folder must not turn everything into one project.
+        let t = tmp("home");
+        fs::create_dir_all(t.join(".git")).unwrap();
+        fs::write(t.join("package.json"), "{}").unwrap();
+        fs::create_dir_all(t.join("Downloads/stuff")).unwrap();
+        assert_eq!(find_project_in(&t.join("Downloads/stuff"), Path::new("/nowhere"), Some(t.as_path())), None);
+        assert_eq!(find_project_in(&t, Path::new("/nowhere"), Some(t.as_path())), None);
+        let _ = fs::remove_dir_all(&t);
+    }
+
+    // ------------------------------------------------------------ build_items
+
+    fn listener(port: u16, pid: Option<u32>, name: &str, cwd: Option<&str>, root: Option<&str>) -> Listener {
+        Listener {
+            port,
+            bind: "127.0.0.1".into(),
+            pid,
+            name: name.into(),
+            cmd: String::new(),
+            cwd: cwd.map(PathBuf::from),
+            project: root.map(|_| "shop".to_string()),
+            project_root: root.map(PathBuf::from),
+        }
+    }
+
+    #[test]
+    fn items_group_ports_by_process() {
+        let ls = [
+            listener(3000, Some(50), "node", Some("/p/shop/api"), Some("/p/shop")),
+            listener(631, None, "Printing (CUPS)", None, None),
+            listener(9229, Some(50), "node", Some("/p/shop/api"), Some("/p/shop")),
+            listener(5173, Some(7), "vite", Some("/p/shop"), Some("/p/shop")),
+        ];
+        let rec = ProcRec { pid: 50, name: "node".into(), cwd: None, project: None, cpu: 12.5, rss_kb: 2048, age_secs: 90, avg_cpu: 1.5 };
+        let by_pid: HashMap<u32, &ProcRec> = [(50, &rec)].into_iter().collect();
+        let items = build_items(&ls, &by_pid);
+
+        assert_eq!(items.len(), 3);
+        // Sockets with no visible owner come first and are marked as system.
+        assert!(items[0].system && items[0].pid.is_none() && items[0].key == "port:631" && items[0].kind == "Service");
+        // Then processes in PID order.
+        assert_eq!(items[1].key, "pid:7");
+        assert_eq!(items[1].label, "vite");
+        assert_eq!((items[1].cpu, items[1].rss_kb), (0.0, 0));
+        assert_eq!(items[2].key, "pid:50");
+        assert_eq!(items[2].ports, vec![3000, 9229]);
+        assert_eq!(items[2].label, "api (node)");
+        assert_eq!((items[2].cpu, items[2].rss_kb, items[2].age_secs, items[2].kind), (12.5, 2048, 90, "Dev server"));
+        assert!(build_items(&[], &by_pid).is_empty());
+    }
+
+    #[test]
+    fn labels() {
+        assert_eq!(item_label(&listener(1, Some(1), "node", Some("/p/shop/web/admin"), Some("/p/shop"))), "web/admin (node)");
+        assert_eq!(item_label(&listener(1, Some(1), "node", Some("/p/shop"), Some("/p/shop"))), "node");
+        assert_eq!(item_label(&listener(1, Some(1), "node", Some("/elsewhere"), Some("/p/shop"))), "node");
+        assert_eq!(item_label(&listener(1, Some(1), "node", None, None)), "node");
     }
 }
