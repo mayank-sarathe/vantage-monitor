@@ -54,11 +54,11 @@ gpg --show-keys /usr/share/keyrings/vantage-archive-keyring.gpg
 ## From the .deb package
 
 ```bash
-wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.3.0/vantage_0.3.0_amd64.deb
+wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.4.0/vantage_0.4.0_amd64.deb
 ```
 
 ```bash
-sudo apt install ./vantage_0.3.0_amd64.deb
+sudo apt install ./vantage_0.4.0_amd64.deb
 ```
 
 `apt` installs the libraries it depends on. The package puts:

@@ -15,7 +15,7 @@ applications are distributed through **Releases**, which is where the `.deb` is.
 
 ### Is this ready for daily use?
 
-It is an early release (0.3) tested on one machine. It only reads system information unless you press a
+It is an early release (0.4) tested on one machine. It only reads system information unless you press a
 button, and every button that changes something asks first, so trying it is low risk. Do not
 rely on it as your only way to see what is running yet. See
 [Known limitations](../README.md#known-limitations) and the [roadmap](ROADMAP.md).
