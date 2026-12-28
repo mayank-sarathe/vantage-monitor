@@ -77,23 +77,23 @@ Then commit and push inside `../vantage-pages`.
 ## Verifying a download
 
 ```bash
-wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.2.0/SHA256SUMS
+wget https://github.com/mayank-sarathe/vantage-monitor/releases/download/v0.3.0/SHA256SUMS
 ```
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
 
-It should print `vantage_0.2.0_amd64.deb: OK`.
+It should print `vantage_0.3.0_amd64.deb: OK`.
 
 Inspect a package before installing it:
 
 ```bash
-dpkg-deb --info vantage_0.2.0_amd64.deb
+dpkg-deb --info vantage_0.3.0_amd64.deb
 ```
 
 ```bash
-dpkg-deb --contents vantage_0.2.0_amd64.deb
+dpkg-deb --contents vantage_0.3.0_amd64.deb
 ```
 
 ## What the package contains
