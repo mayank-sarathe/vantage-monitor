@@ -61,3 +61,24 @@ Description: See and control what is running on this computer
  ports and system services in one native GTK4 window, with CPU and memory for
  each, and lets you start and stop them.
 
+Package: vantage
+Version: 0.4.0
+Architecture: amd64
+Maintainer: Vantage contributors <noreply@users.noreply.github.com>
+Installed-Size: 1136
+Depends: libc6 (>= 2.35), libgtk-4-1 (>= 4.6), libadwaita-1-0 (>= 1.1), procps, util-linux, coreutils
+Recommends: librsvg2-common, pkexec | policykit-1, xdg-utils
+Suggests: docker.io | docker-ce
+Filename: pool/main/v/vantage/vantage_0.4.0_amd64.deb
+Size: 461828
+MD5sum: 2ed98cd5814155d4027f888df411e425
+SHA1: a3d5e3ebe92623446e5e674da552e31d23325941
+SHA256: 5d7375c9f6d4773c99fd722146a2c7b575c167e460c346a9ae922f3bd2c07b94
+Section: utils
+Priority: optional
+Homepage: https://github.com/mayank-sarathe/vantage-monitor
+Description: See and control what is running on this computer
+ Vantage Monitor shows your projects and dev servers, Docker containers, listening
+ ports and system services in one native GTK4 window, with CPU and memory for
+ each, and lets you start and stop them.
+
