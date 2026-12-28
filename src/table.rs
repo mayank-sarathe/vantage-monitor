@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 pub const ACTIONS_W: i32 = 150;
 /// Picks a row's leading icon and its colour class from the row's column values.
-pub type IconFn = fn(&[String]) -> (&'static str, &'static str);
+pub type IconFn = fn(&[String]) -> &'static str;
 const CHIP: i32 = 32;
 const GAP: i32 = 16;
 
@@ -561,14 +561,14 @@ impl Table {
                         namebox.set_tooltip_text(Some(tip));
                     }
                     if chips {
-                        let (icon, class) = (self.icon)(cols);
+                        let icon = (self.icon)(cols);
                         let chip = gtk::Image::builder()
                             .icon_name(icon)
                             .pixel_size(16)
                             .width_request(CHIP)
                             .height_request(CHIP)
                             .valign(gtk::Align::Center)
-                            .css_classes(["vt-chip", class])
+                            .css_classes(["vt-chip"])
                             .build();
                         line.append(&chip);
                     }

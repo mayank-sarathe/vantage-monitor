@@ -719,6 +719,8 @@ pub fn breakdown(d: &Data) -> [usize; 6] {
 
 /// True when only this computer can reach the address.
 pub fn is_local(bind: &str) -> bool {
+    // An IPv4 loopback address can arrive wrapped as IPv6 ("::ffff:127.0.0.1").
+    let bind = bind.strip_prefix("::ffff:").unwrap_or(bind);
     bind.starts_with("127.") || bind == "::1" || bind == "localhost"
 }
 

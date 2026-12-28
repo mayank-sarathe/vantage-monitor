@@ -13,7 +13,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const KEEP_SECS: u64 = 86_400;
 const SAVE_EVERY: u64 = 30;
-const ACCENT: (f64, f64, f64) = (0.21, 0.52, 0.89);
+/// The line colour for the chart's main series, from the palette on screen.
+fn accent() -> (f64, f64, f64) {
+    crate::theme::current().accent.f()
+}
 
 pub struct Sample {
     pub t: u64,
@@ -138,13 +141,13 @@ pub fn draw(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist: &Hi
     }
     cr.line_to(xn, top + ph);
     cr.close_path();
-    cr.set_source_rgba(ACCENT.0, ACCENT.1, ACCENT.2, 0.18);
+    cr.set_source_rgba(accent().0, accent().1, accent().2, 0.18);
     let _ = cr.fill();
     for (i, (t, v)) in pts.iter().enumerate() {
         let (x, y) = xy(*t, *v);
         if i == 0 { cr.move_to(x, y) } else { cr.line_to(x, y) }
     }
-    cr.set_source_rgba(ACCENT.0, ACCENT.1, ACCENT.2, 1.0);
+    cr.set_source_rgba(accent().0, accent().1, accent().2, 1.0);
     cr.set_line_width(1.6);
     let _ = cr.stroke();
 }
@@ -174,13 +177,13 @@ pub fn spark(cr: &cairo::Context, w: f64, h: f64, hist: &History, kind: u8) {
     }
     cr.line_to(xn, h);
     cr.close_path();
-    cr.set_source_rgba(ACCENT.0, ACCENT.1, ACCENT.2, 0.16);
+    cr.set_source_rgba(accent().0, accent().1, accent().2, 0.16);
     let _ = cr.fill();
     for (i, (t, v)) in pts.iter().enumerate() {
         let (x, y) = xy(*t, *v);
         if i == 0 { cr.move_to(x, y) } else { cr.line_to(x, y) }
     }
-    cr.set_source_rgba(ACCENT.0, ACCENT.1, ACCENT.2, 1.0);
+    cr.set_source_rgba(accent().0, accent().1, accent().2, 1.0);
     cr.set_line_width(1.5);
     let _ = cr.stroke();
 }
@@ -213,7 +216,7 @@ pub fn draw_dual(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist
     let start = end - secs as f64;
     let total_gb = (hist.mem_total_kb as f64 / 1_048_576.0).max(0.001);
     let mut any = false;
-    for (kind, col) in [(1u8, (0.18, 0.83, 0.75)), (0u8, ACCENT)] {
+    for (kind, col) in [(1u8, crate::theme::current().mute.f()), (0u8, accent())] {
         let pts: Vec<(f64, f64)> = bucket(hist, secs, 180, kind).into_iter().map(|(t, v)| (t, if kind == 1 { v / total_gb * 100.0 } else { v })).collect();
         if pts.len() < 2 {
             continue;
@@ -229,10 +232,8 @@ pub fn draw_dual(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist
         }
         cr.line_to(xn, top + ph);
         cr.close_path();
-        let grad = cairo::LinearGradient::new(0.0, top, 0.0, top + ph);
-        grad.add_color_stop_rgba(0.0, col.0, col.1, col.2, 0.28);
-        grad.add_color_stop_rgba(1.0, col.0, col.1, col.2, 0.0);
-        let _ = cr.set_source(&grad);
+        // Flat tint under the CPU line only; memory is a plain line so the two never muddy.
+        cr.set_source_rgba(col.0, col.1, col.2, if kind == 0 { 0.10 } else { 0.0 });
         let _ = cr.fill();
         for (i, (t, v)) in pts.iter().enumerate() {
             let (x, y) = xy(*t, *v);
