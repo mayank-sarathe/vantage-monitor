@@ -27,7 +27,7 @@ The package is built for 64-bit Intel/AMD (amd64).
 For each release, CI starts from the official clean image, installs the `.deb` with `apt`, then:
 
 1. runs `vantage --text` to confirm the program starts and reads the system;
-2. renders three pages to PNG on a virtual display, in both themes and at a narrow and a wide size;
+2. renders two pages to PNG on a virtual display, in both themes and at a narrow and a wide size;
 3. runs the sidebar navigation self-test.
 
 That proves the package installs, its dependencies resolve, every library call exists on that

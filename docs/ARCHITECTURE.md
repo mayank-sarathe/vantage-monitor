@@ -20,7 +20,8 @@ privileged helper. Everything is read from interfaces the kernel, systemd and Do
 | `src/table.rs` | The shared table widget: columns, sorting, folding, usage bars, row menus |
 | `src/actions.rs` | Everything that changes the system: stop, force stop, run, service control, log viewer |
 | `src/history.rs` | CPU/memory samples, CSV persistence, charts drawn with cairo |
-| `src/app.rs` | Window, sidebar, themes, breakpoints, refresh loop |
+| `src/theme.rs`, `src/theme.css` | Design tokens: the light and dark palettes, and the stylesheet that uses them. Charts read the same palettes |
+| `src/app.rs` | Window, sidebar, breakpoints, refresh loop |
 
 ## Data flow
 
@@ -64,7 +65,10 @@ the selection when keyboard focus shifts (for example on window resize).
 
 ## Testing
 
-There is no automated test suite yet. Two built-in checks exist:
+`cargo test` (or `make test`) runs the unit tests: the parsers for `/proc`, Docker and
+`systemctl` output, project discovery, history loading, command-line checks and the colour
+tokens. They do not cover the window, the row builders or any action (stop, run, service
+control); those have no automated test yet. Three built-in checks cover part of that gap:
 
 - `vantage --screenshot out.png --page <name> --size WxH` renders any page to a PNG without a
   screenshot tool. If the PNG comes out wider than the size asked for, the layout needs more

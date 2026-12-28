@@ -15,7 +15,6 @@ const CHIP: i32 = 32;
 const GAP: i32 = 16;
 
 #[derive(Clone, Copy, PartialEq)]
-#[allow(dead_code)]
 pub enum BtnKind {
     Normal,
     Danger,
@@ -27,6 +26,9 @@ pub struct Btn {
     pub label: String,
     pub kind: BtnKind,
     pub icon: Option<&'static str>,
+    /// What the button would act on (for Stop: the process ids). It is part of the row's
+    /// signature, so the button is rebuilt when its targets change and never acts on old ones.
+    pub tag: String,
     pub cb: Rc<dyn Fn()>,
 }
 
@@ -102,29 +104,30 @@ const NAME_COL: usize = usize::MAX;
 fn value_of(text: &str) -> Option<(f64, char)> {
     let t = text.trim();
     if let Some(p) = t.strip_suffix('%') {
-        return p.trim().parse().ok().map(|v| (v, '%'));
+        return p.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (v, '%'));
     }
     for (unit, mul) in [(" KB", 1.0), (" MB", 1024.0), (" GB", 1_048_576.0)] {
         if let Some(n) = t.strip_suffix(unit) {
-            return n.trim().parse::<f64>().ok().map(|v| (v * mul, 'k'));
+            return n.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (v * mul, 'k'));
         }
     }
     if t.contains(" min") || t.contains(" h") || t.contains(" d") {
         let mut mins = 0.0;
         let parts: Vec<&str> = t.split_whitespace().collect();
         for pair in parts.chunks(2) {
-            if let [n, u] = pair {
-                let n: f64 = n.parse().ok()?;
-                mins += n * match *u {
-                    "d" => 1440.0,
-                    "h" => 60.0,
-                    _ => 1.0,
-                };
-            }
+            // Every part must be a number and one of our own units; "5 dogs" is a name.
+            let [n, u] = pair else { return None };
+            let n: f64 = n.parse().ok().filter(|v: &f64| v.is_finite())?;
+            mins += n * match *u {
+                "d" => 1440.0,
+                "h" => 60.0,
+                "min" => 1.0,
+                _ => return None,
+            };
         }
         return Some((mins, 't'));
     }
-    t.split(',').next()?.trim().parse().ok().map(|v| (v, 'n'))
+    t.split(',').next()?.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (v, 'n'))
 }
 
 /// A colour class for heavy CPU or memory use, so busy rows stand out.
@@ -157,7 +160,7 @@ fn cell_text(r: &Row, col: usize) -> &str {
 }
 
 fn btn_sig(b: &[Btn]) -> String {
-    b.iter().map(|x| format!("{}/{}{}", x.label, x.kind as u8, if x.icon.is_some() { "m" } else { "" })).collect::<Vec<_>>().join(",")
+    b.iter().map(|x| format!("{}/{}{}/{}", x.label, x.kind as u8, if x.icon.is_some() { "m" } else { "" }, x.tag)).collect::<Vec<_>>().join(",")
 }
 
 fn row_sig(r: &Row) -> String {
@@ -231,7 +234,6 @@ fn new_card() -> gtk::Box {
     gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .overflow(gtk::Overflow::Hidden)
-        .css_classes(["vt-tsec"])
         .build()
 }
 
@@ -292,7 +294,7 @@ impl Table {
                         seg.sort_by(|a, b| {
                             let (x, y) = (cell_text(a, col), cell_text(b, col));
                             let o = match (value_of(x), value_of(y)) {
-                                (Some(p), Some(q)) => p.0.partial_cmp(&q.0).unwrap_or(std::cmp::Ordering::Equal),
+                                (Some(p), Some(q)) => p.0.total_cmp(&q.0),
                                 (Some(_), None) => std::cmp::Ordering::Greater,
                                 (None, Some(_)) => std::cmp::Ordering::Less,
                                 (None, None) => x.to_lowercase().cmp(&y.to_lowercase()),
@@ -350,8 +352,7 @@ impl Table {
         self.maxes.clear();
         for r in rows {
             if let Row::Item { cols, .. } = r {
-                for (i, c) in self.cols.iter().enumerate().filter(|(_, c)| c.meter) {
-                    let _ = c;
+                for (i, _) in self.cols.iter().enumerate().filter(|(_, c)| c.meter) {
                     if let Some((v, _)) = cols.get(i).and_then(|t| value_of(t)) {
                         let e = self.maxes.entry(i).or_insert(0.0);
                         *e = e.max(v);
@@ -683,7 +684,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG table.rs:105: 'NaN%' and 'inf%' are read as numbers; the sort at table.rs:292 then has no consistent order, which sort_by may answer with a panic"]
     fn values_are_always_finite() {
         for text in ["NaN%", "inf%", "-inf%", "NaN", "inf MB"] {
             assert!(value_of(text).map_or(true, |(v, _)| v.is_finite()), "{text:?}");
@@ -691,7 +691,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG table.rs:112: a name such as '5 dogs' or '3 days left' is read as a duration, so it sorts as a number in the Name column"]
     fn values_do_not_read_ordinary_names_as_durations() {
         assert_eq!(value_of("5 dogs"), None);
         assert_eq!(value_of("3 days left"), None);
@@ -744,7 +743,7 @@ mod tests {
             cols: vec![],
             badge: None,
             tip: String::new(),
-            buttons: vec![Btn { label: label.into(), kind, icon, cb: Rc::new(|| {}) }],
+            buttons: vec![Btn { label: label.into(), kind, icon, tag: String::new(), cb: Rc::new(|| {}) }],
         };
         assert_ne!(row_sig(&with("Stop", BtnKind::Danger, None)), row_sig(&item("k", "api", &[])));
         assert_ne!(row_sig(&with("Stop", BtnKind::Danger, None)), row_sig(&with("Run", BtnKind::Danger, None)));

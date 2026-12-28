@@ -68,6 +68,9 @@ pub struct Snapshot {
     pub listeners: Vec<Listener>,
     pub items: Vec<Item>,
     pub cpu_total: f32,
+    /// False on the first reading: CPU use is a difference between two readings, so one
+    /// reading alone says nothing and must not be shown or recorded as 0%.
+    pub cpu_known: bool,
     pub mem_total_kb: u64,
     pub mem_avail_kb: u64,
     pub self_rss_kb: u64,
@@ -99,7 +102,7 @@ impl Collector {
             for e in rd.flatten() {
                 let fname = e.file_name();
                 let Some(pid) = fname.to_str().and_then(|s| s.parse::<u32>().ok()) else { continue };
-                let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) else { continue };
+                let Some(stat) = read_lossy(&format!("/proc/{pid}/stat")) else { continue };
                 let Some(st) = parse_stat(&stat) else { continue };
                 let ticks = st.ticks;
                 ticks_now.insert(pid, ticks);
@@ -132,6 +135,7 @@ impl Collector {
         }
 
         let (busy, tot) = read_cpu_times();
+        let cpu_known = matches!(self.prev_cpu, Some((_, pt)) if tot > pt);
         let cpu_total = match self.prev_cpu {
             Some((pb, pt)) if tot > pt => (busy.saturating_sub(pb)) as f32 / (tot - pt) as f32 * 100.0,
             _ => 0.0,
@@ -150,6 +154,7 @@ impl Collector {
             listeners,
             items,
             cpu_total,
+            cpu_known,
             mem_total_kb,
             mem_avail_kb,
             self_rss_kb,
@@ -214,13 +219,16 @@ struct Stat {
 fn parse_stat(stat: &str) -> Option<Stat> {
     let l = stat.find('(')?;
     let r = stat.rfind(')')?;
+    if r <= l {
+        return None;
+    }
     let f: Vec<&str> = stat.get(r + 2..)?.split_whitespace().collect();
     if f.len() < 22 {
         return None;
     }
     Some(Stat {
         comm: stat[l + 1..r].to_string(),
-        ticks: f[11].parse::<u64>().ok()? + f[12].parse::<u64>().ok()?,
+        ticks: f[11].parse::<u64>().ok()?.saturating_add(f[12].parse::<u64>().ok()?),
         start_ticks: f[19].parse().ok()?,
         rss_pages: f[21].parse().ok()?,
     })
@@ -228,7 +236,7 @@ fn parse_stat(stat: &str) -> Option<Stat> {
 
 /// How long a process has been running, in seconds.
 pub fn proc_age(pid: u32) -> Option<u64> {
-    let st = parse_stat(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?;
+    let st = parse_stat(&read_lossy(&format!("/proc/{pid}/stat"))?)?;
     Some((read_uptime() - st.start_ticks as f64 / CLK_TCK as f64).max(0.0) as u64)
 }
 
@@ -352,11 +360,51 @@ fn real_name(pid: u32, comm: String) -> String {
 }
 
 /// "Dev server" for common language runtimes, "App" for everything else you started.
+/// Reads a /proc file as text. A process may put any bytes in its name; a strict UTF-8 read
+/// would fail on them and the process would vanish from every total.
+pub fn read_lossy(path: &str) -> Option<String> {
+    fs::read(path).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
+}
+
+/// Runs a helper program and returns what it printed, or None if it is missing, fails or
+/// has not finished within `secs`. A hung helper is killed, so it can never stall the caller
+/// for longer than that or outlive Vantage.
+pub fn run_limited(program: &str, args: &[&str], secs: u64) -> Option<String> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(program).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let mut pipe = child.stdout.take()?;
+    // Read on another thread: a helper that prints more than the pipe holds would otherwise
+    // wait for a reader and look hung.
+    let reader = std::thread::spawn(move || {
+        let mut text = Vec::new();
+        let _ = pipe.read_to_end(&mut text);
+        text
+    });
+    let deadline = Instant::now() + std::time::Duration::from_secs(secs);
+    let ok = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(std::time::Duration::from_millis(25)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break false;
+            }
+        }
+    };
+    let text = reader.join().ok()?;
+    ok.then(|| String::from_utf8_lossy(&text).into_owned())
+}
+
 pub fn kind_of(name: &str) -> &'static str {
     const PREFIXES: [&str; 12] = [
         "node", "npm", "next", "vite", "python", "php", "java", "ruby", "deno", "bun", "uvicorn", "gunicorn",
     ];
-    if PREFIXES.iter().any(|p| name.starts_with(p)) {
+    // The name must be the tool itself or the tool plus a version or suffix ("python3.12",
+    // "next-server", "php-fpm"), not a longer word that merely starts the same ("nextcloud").
+    let is_tool = |p: &&str| name.strip_prefix(*p).is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphabetic()));
+    if name == "nodejs" || PREFIXES.iter().any(|p| is_tool(p)) {
         "Dev server"
     } else {
         "App"
@@ -426,7 +474,7 @@ fn fmt_v4(hex: &str) -> String {
 }
 
 fn fmt_v6(hex: &str) -> String {
-    if hex.len() != 32 {
+    if hex.len() != 32 || !hex.is_ascii() {
         return "?".into();
     }
     let mut bytes = [0u8; 16];
@@ -549,10 +597,11 @@ pub fn short_path(p: &Path) -> String {
 
 /// `short_path` with the home folder passed in.
 fn short_path_in(p: &Path, home: Option<&str>) -> String {
-    let s = p.to_string_lossy().into_owned();
-    match home {
-        Some(h) if s.starts_with(h) => format!("~{}", &s[h.len()..]),
-        _ => s,
+    // Compare whole path components: /home/user must not shorten /home/user2.
+    match home.filter(|h| !h.is_empty()).and_then(|h| p.strip_prefix(h).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+        Some(rest) => format!("~/{}", rest.to_string_lossy()),
+        None => p.to_string_lossy().into_owned(),
     }
 }
 
@@ -612,7 +661,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG collect.rs:223: utime + stime is an unchecked add; overflows (panics in debug, wraps in release)"]
     fn stat_huge_tick_counts_do_not_overflow() {
         let max = u64::MAX.to_string();
         let s = parse_stat(&stat_line("a", &max, "1", "4", "5"));
@@ -708,7 +756,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG collect.rs:419: slices by byte offset; 32 bytes of non-ASCII text panic on a char boundary"]
     fn v6_non_ascii_does_not_panic() {
         let s = format!("{}ab", "\u{20ac}".repeat(10));
         assert_eq!(s.len(), 32);
@@ -763,7 +810,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG collect.rs:354: prefix match calls unrelated desktop programs dev servers, so they can show up as Suspects"]
     fn kinds_do_not_match_on_a_bare_prefix() {
         for app in ["nextcloud", "phpstorm", "rubymine", "bundle-helper-not-bun", "javaws-settings", "nodepad"] {
             assert_eq!(kind_of(app), "App", "{app}");
@@ -825,13 +871,11 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG collect.rs:526: compares text, not path components, so /home/user2 is shortened with /home/user"]
     fn short_path_needs_a_whole_component() {
         assert_eq!(short_path_in(Path::new("/home/user2/app"), Some("/home/user")), "/home/user2/app");
     }
 
     #[test]
-    #[ignore = "BUG collect.rs:526: an empty HOME puts a tilde in front of every path"]
     fn short_path_with_empty_home() {
         assert_eq!(short_path_in(Path::new("/etc/hosts"), Some("")), "/etc/hosts");
     }
@@ -934,5 +978,24 @@ mod tests {
         assert_eq!(item_label(&listener(1, Some(1), "node", Some("/p/shop"), Some("/p/shop"))), "node");
         assert_eq!(item_label(&listener(1, Some(1), "node", Some("/elsewhere"), Some("/p/shop"))), "node");
         assert_eq!(item_label(&listener(1, Some(1), "node", None, None)), "node");
+    }
+
+    // ------------------------------------------------------------ run_limited
+
+    #[test]
+    fn helper_output_is_returned() {
+        assert_eq!(run_limited("sh", &["-c", "printf hello"], 5).as_deref(), Some("hello"));
+        // More than a pipe holds (64 KB) must not look like a hang.
+        let big = run_limited("sh", &["-c", "head -c 300000 /dev/zero | tr '\\0' x"], 10).unwrap();
+        assert_eq!(big.len(), 300_000);
+    }
+
+    #[test]
+    fn missing_failing_or_hung_helper_gives_none() {
+        assert_eq!(run_limited("/nonexistent/program", &[], 2), None);
+        assert_eq!(run_limited("sh", &["-c", "exit 3"], 2), None);
+        let t = Instant::now();
+        assert_eq!(run_limited("sleep", &["30"], 1), None);
+        assert!(t.elapsed().as_secs() < 5, "a hung helper must be cut off");
     }
 }

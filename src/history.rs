@@ -18,6 +18,11 @@ fn accent() -> (f64, f64, f64) {
     crate::theme::current().accent.f()
 }
 
+/// The colour for axis labels and notes.
+fn mute() -> (f64, f64, f64) {
+    crate::theme::current().mute.f()
+}
+
 pub struct Sample {
     pub t: u64,
     pub cpu: f32,
@@ -36,6 +41,9 @@ fn now() -> u64 {
 }
 
 /// Reads `time,cpu,mem_kb` lines. Returns the samples at or after `cutoff` and the number of lines seen.
+/// More memory than any machine this runs on: a larger figure in the file is damage, not data.
+const MAX_MEM_KB: u64 = 1 << 36;
+
 fn parse_csv(text: &str, cutoff: u64) -> (Vec<Sample>, usize) {
     let mut samples = Vec::new();
     let mut total_lines = 0;
@@ -44,7 +52,9 @@ fn parse_csv(text: &str, cutoff: u64) -> (Vec<Sample>, usize) {
         let f: Vec<&str> = l.split(',').collect();
         if f.len() == 3 {
             if let (Ok(t), Ok(cpu), Ok(m)) = (f[0].parse::<u64>(), f[1].parse::<f32>(), f[2].parse::<u64>()) {
-                if t >= cutoff {
+                // A percentage outside 0..=100 or an absurd memory figure was never measured.
+                let real = cpu.is_finite() && (0.0..=100.0).contains(&cpu) && m <= MAX_MEM_KB;
+                if t >= cutoff && real {
                     samples.push(Sample { t, cpu, mem_kb: m });
                 }
             }
@@ -61,8 +71,13 @@ impl History {
     /// `load` with the file passed in.
     fn load_from(path: PathBuf) -> Self {
         let cutoff = now().saturating_sub(KEEP_SECS);
-        let (samples, total_lines) = parse_csv(&fs::read_to_string(&path).unwrap_or_default(), cutoff);
-        if total_lines > samples.len() + 500 {
+        let (mut samples, total_lines) = parse_csv(&fs::read_to_string(&path).unwrap_or_default(), cutoff);
+        // A line dated after now (the clock was ahead, then corrected) would be drawn as
+        // current and would stop saving until the clock caught up. Drop it.
+        let before = samples.len();
+        let t_now = now();
+        samples.retain(|s| s.t <= t_now);
+        if total_lines > samples.len() + 500 || samples.len() != before {
             let body: String = samples.iter().map(|s| format!("{},{:.1},{}\n", s.t, s.cpu, s.mem_kb)).collect();
             let _ = fs::write(&path, body);
         }
@@ -73,18 +88,19 @@ impl History {
     pub fn push(&mut self, cpu: f32, mem_kb: u64) {
         let t = now();
         self.samples.push(Sample { t, cpu, mem_kb });
-        if t.saturating_sub(self.last_saved) >= SAVE_EVERY {
+        if t < self.last_saved || t - self.last_saved >= SAVE_EVERY {
             if let Some(dir) = self.path.parent() {
                 let _ = fs::create_dir_all(dir);
             }
             if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&self.path) {
-                let _ = writeln!(f, "{t},{cpu:.1},{mem_kb}");
+                // One write call, so a kill mid-save cannot leave half a line.
+                let _ = f.write_all(format!("{t},{cpu:.1},{mem_kb}\n").as_bytes());
             }
             self.last_saved = t;
         }
         let cutoff = t.saturating_sub(KEEP_SECS);
-        if self.samples.first().map_or(false, |s| s.t < cutoff) {
-            self.samples.retain(|s| s.t >= cutoff);
+        if self.samples.iter().any(|s| s.t < cutoff || s.t > t) {
+            self.samples.retain(|s| s.t >= cutoff && s.t <= t);
         }
     }
 }
@@ -100,12 +116,62 @@ fn bucket_at(samples: &[Sample], end: u64, secs: u64, n: usize, kind: u8) -> Vec
     let width = (secs as f64 / n as f64).max(1.0);
     let mut sum = vec![0.0f64; n];
     let mut cnt = vec![0u32; n];
-    for s in samples.iter().filter(|s| s.t >= start) {
+    for s in samples.iter().filter(|s| s.t >= start && s.t <= end) {
         let i = (((s.t - start) as f64 / width) as usize).min(n - 1);
         sum[i] += if kind == 0 { s.cpu as f64 } else { s.mem_kb as f64 / 1_048_576.0 };
         cnt[i] += 1;
     }
     (0..n).filter(|&i| cnt[i] > 0).map(|i| (start as f64 + (i as f64 + 0.5) * width, sum[i] / cnt[i] as f64)).collect()
+}
+
+/// Splits chart points into runs with no long silence inside. Vantage records only while
+/// its window is open, so a line drawn straight across a silence would invent data.
+fn runs(pts: &[(f64, f64)], secs: u64, buckets: usize) -> Vec<&[(f64, f64)]> {
+    // Saved samples are 30 s apart, so anything up to three of those is still one run.
+    let gap = (3.0 * secs as f64 / buckets.max(1) as f64).max(3.0 * SAVE_EVERY as f64 + 5.0);
+    let mut out = Vec::new();
+    let mut from = 0;
+    for i in 1..pts.len() {
+        if pts[i].0 - pts[i - 1].0 > gap {
+            out.push(&pts[from..i]);
+            from = i;
+        }
+    }
+    if from < pts.len() {
+        out.push(&pts[from..]);
+    }
+    out
+}
+
+/// Draws one run: an optional flat tint down to the baseline, then the line.
+/// A run of a single point is drawn as a short tick so it is still visible.
+fn trace(cr: &cairo::Context, run: &[(f64, f64)], xy: &dyn Fn(f64, f64) -> (f64, f64), base: f64, col: (f64, f64, f64), fill: f64, width: f64) {
+    let Some(&(t0, v0)) = run.first() else { return };
+    let (x0, y0) = xy(t0, v0);
+    let (xn, _) = xy(run[run.len() - 1].0, 0.0);
+    if fill > 0.0 && run.len() > 1 {
+        cr.move_to(x0, base);
+        for (t, v) in run {
+            let (x, y) = xy(*t, *v);
+            cr.line_to(x, y);
+        }
+        cr.line_to(xn, base);
+        cr.close_path();
+        cr.set_source_rgba(col.0, col.1, col.2, fill);
+        let _ = cr.fill();
+    }
+    cr.move_to(x0, y0);
+    if run.len() == 1 {
+        cr.line_to(x0 + 1.5, y0);
+    }
+    for (t, v) in &run[1..] {
+        let (x, y) = xy(*t, *v);
+        cr.line_to(x, y);
+    }
+    cr.set_source_rgba(col.0, col.1, col.2, 1.0);
+    cr.set_line_width(width);
+    cr.set_line_join(cairo::LineJoin::Round);
+    let _ = cr.stroke();
 }
 
 pub fn draw(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist: &History, secs: u64, kind: u8) {
@@ -122,13 +188,13 @@ pub fn draw(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist: &Hi
         cr.move_to(left, y);
         cr.line_to(w - right, y);
         let _ = cr.stroke();
-        cr.set_source_rgba(r, g, b, 0.6);
+        cr.set_source_rgba(mute().0, mute().1, mute().2, 1.0);
         let v = ymax * i as f64 / 4.0;
         cr.move_to(4.0, y + 4.0);
         let _ = cr.show_text(&if kind == 0 { format!("{v:.0}%") } else { format!("{v:.0} GB") });
     }
     let label = if secs >= 3600 { format!("-{} h", secs / 3600) } else { format!("-{} min", secs / 60) };
-    cr.set_source_rgba(r, g, b, 0.6);
+    cr.set_source_rgba(mute().0, mute().1, mute().2, 1.0);
     cr.move_to(left, h - 6.0);
     let _ = cr.show_text(&label);
     cr.move_to(w - right - 24.0, h - 6.0);
@@ -136,7 +202,7 @@ pub fn draw(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist: &Hi
 
     let pts = bucket(hist, secs, 240, kind);
     if pts.len() < 2 {
-        cr.set_source_rgba(r, g, b, 0.5);
+        cr.set_source_rgba(mute().0, mute().1, mute().2, 1.0);
         cr.move_to(left + 12.0, top + ph / 2.0);
         let _ = cr.show_text("Collecting data…");
         return;
@@ -144,60 +210,9 @@ pub fn draw(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist: &Hi
     let end = now() as f64;
     let start = end - secs as f64;
     let xy = |t: f64, v: f64| (left + pw * ((t - start) / (end - start)).clamp(0.0, 1.0), top + ph * (1.0 - (v / ymax).clamp(0.0, 1.0)));
-    let (x0, _) = xy(pts[0].0, pts[0].1);
-    let (xn, _) = xy(pts[pts.len() - 1].0, 0.0);
-    cr.move_to(x0, top + ph);
-    for (t, v) in &pts {
-        let (x, y) = xy(*t, *v);
-        cr.line_to(x, y);
+    for run in runs(&pts, secs, 240) {
+        trace(cr, run, &xy, top + ph, accent(), 0.10, 1.6);
     }
-    cr.line_to(xn, top + ph);
-    cr.close_path();
-    cr.set_source_rgba(accent().0, accent().1, accent().2, 0.18);
-    let _ = cr.fill();
-    for (i, (t, v)) in pts.iter().enumerate() {
-        let (x, y) = xy(*t, *v);
-        if i == 0 { cr.move_to(x, y) } else { cr.line_to(x, y) }
-    }
-    cr.set_source_rgba(accent().0, accent().1, accent().2, 1.0);
-    cr.set_line_width(1.6);
-    let _ = cr.stroke();
-}
-
-/// A small line with no axes, for the metric cards. Covers the last 3 minutes.
-#[allow(dead_code)]
-pub fn spark(cr: &cairo::Context, w: f64, h: f64, hist: &History, kind: u8) {
-    let secs = 180;
-    let pts = bucket(hist, secs, 60, kind);
-    if pts.len() < 2 {
-        return;
-    }
-    let ymax = if kind == 0 {
-        pts.iter().map(|p| p.1).fold(25.0, f64::max) * 1.1
-    } else {
-        (hist.mem_total_kb as f64 / 1_048_576.0).max(1.0)
-    };
-    let end = now() as f64;
-    let start = end - secs as f64;
-    let xy = |t: f64, v: f64| (w * ((t - start) / (end - start)).clamp(0.0, 1.0), 1.0 + (h - 2.0) * (1.0 - (v / ymax).clamp(0.0, 1.0)));
-    let (x0, _) = xy(pts[0].0, 0.0);
-    let (xn, _) = xy(pts[pts.len() - 1].0, 0.0);
-    cr.move_to(x0, h);
-    for (t, v) in &pts {
-        let (x, y) = xy(*t, *v);
-        cr.line_to(x, y);
-    }
-    cr.line_to(xn, h);
-    cr.close_path();
-    cr.set_source_rgba(accent().0, accent().1, accent().2, 0.16);
-    let _ = cr.fill();
-    for (i, (t, v)) in pts.iter().enumerate() {
-        let (x, y) = xy(*t, *v);
-        if i == 0 { cr.move_to(x, y) } else { cr.line_to(x, y) }
-    }
-    cr.set_source_rgba(accent().0, accent().1, accent().2, 1.0);
-    cr.set_line_width(1.5);
-    let _ = cr.stroke();
 }
 
 /// CPU and memory together, both as a percentage, for the overview's main chart.
@@ -214,11 +229,11 @@ pub fn draw_dual(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist
         cr.move_to(left, y);
         cr.line_to(w - right, y);
         let _ = cr.stroke();
-        cr.set_source_rgba(r, g, b, 0.5);
+        cr.set_source_rgba(mute().0, mute().1, mute().2, 1.0);
         cr.move_to(2.0, y + 4.0);
         let _ = cr.show_text(&format!("{}%", i * 25));
     }
-    cr.set_source_rgba(r, g, b, 0.5);
+    cr.set_source_rgba(mute().0, mute().1, mute().2, 1.0);
     cr.move_to(left, h - 6.0);
     let _ = cr.show_text(&if secs >= 3600 { format!("{} h ago", secs / 3600) } else { format!("{} min ago", secs / 60) });
     cr.move_to(w - right - 22.0, h - 6.0);
@@ -228,36 +243,25 @@ pub fn draw_dual(a: &gtk::DrawingArea, cr: &cairo::Context, w: f64, h: f64, hist
     let start = end - secs as f64;
     let total_gb = (hist.mem_total_kb as f64 / 1_048_576.0).max(0.001);
     let mut any = false;
-    for (kind, col) in [(1u8, crate::theme::current().mute.f()), (0u8, accent())] {
+    for (kind, col) in [(1u8, mute()), (0u8, accent())] {
         let pts: Vec<(f64, f64)> = bucket(hist, secs, 180, kind).into_iter().map(|(t, v)| (t, if kind == 1 { v / total_gb * 100.0 } else { v })).collect();
         if pts.len() < 2 {
             continue;
         }
         any = true;
         let xy = |t: f64, v: f64| (left + pw * ((t - start) / (end - start)).clamp(0.0, 1.0), top + ph * (1.0 - (v / 100.0).clamp(0.0, 1.0)));
-        let (x0, _) = xy(pts[0].0, 0.0);
-        let (xn, _) = xy(pts[pts.len() - 1].0, 0.0);
-        cr.move_to(x0, top + ph);
-        for (t, v) in &pts {
-            let (x, y) = xy(*t, *v);
-            cr.line_to(x, y);
+        // CPU: solid line over a flat tint. Memory: dashed and unfilled, so the two differ
+        // by shape as well as colour.
+        if kind == 1 {
+            cr.set_dash(&[5.0, 3.0], 0.0);
         }
-        cr.line_to(xn, top + ph);
-        cr.close_path();
-        // Flat tint under the CPU line only; memory is a plain line so the two never muddy.
-        cr.set_source_rgba(col.0, col.1, col.2, if kind == 0 { 0.10 } else { 0.0 });
-        let _ = cr.fill();
-        for (i, (t, v)) in pts.iter().enumerate() {
-            let (x, y) = xy(*t, *v);
-            if i == 0 { cr.move_to(x, y) } else { cr.line_to(x, y) }
+        for run in runs(&pts, secs, 180) {
+            trace(cr, run, &xy, top + ph, col, if kind == 0 { 0.10 } else { 0.0 }, 2.0);
         }
-        cr.set_source_rgba(col.0, col.1, col.2, 1.0);
-        cr.set_line_width(2.0);
-        cr.set_line_join(cairo::LineJoin::Round);
-        let _ = cr.stroke();
+        cr.set_dash(&[], 0.0);
     }
     if !any {
-        cr.set_source_rgba(r, g, b, 0.5);
+        cr.set_source_rgba(mute().0, mute().1, mute().2, 1.0);
         cr.move_to(left + 12.0, top + ph / 2.0);
         let _ = cr.show_text("Collecting data…");
     }
@@ -331,7 +335,7 @@ pub fn build(history: Rc<RefCell<History>>) -> (gtk::Box, Rc<dyn Fn()>) {
 
     let mut first: Option<gtk::ToggleButton> = None;
     for (label, secs) in [("15 min", 900u64), ("1 hour", 3600), ("6 hours", 21_600), ("24 hours", 86_400)] {
-        let b = gtk::ToggleButton::builder().label(label).active(secs == 3600).build();
+        let b = gtk::ToggleButton::builder().label(label).active(secs == 3600).css_classes(["vt-seg"]).build();
         if let Some(f) = &first {
             b.set_group(Some(f));
         } else {
@@ -411,7 +415,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG history.rs:49: 'NaN' and 'inf' parse as numbers, so one bad line makes every average on the chart NaN"]
     fn csv_rejects_values_that_are_not_finite_or_not_possible() {
         let (v, _) = parse_csv("100,NaN,5\n101,inf,5\n102,-inf,5\n103,1e30,5\n104,-50.0,5\n", 0);
         assert!(v.iter().all(|s| s.cpu.is_finite() && (0.0..=100.0).contains(&s.cpu)), "{:?}", triples(&v));
@@ -470,7 +473,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG history.rs:92: a sample dated after 'now' (clock was set back) is drawn in the newest bucket as if it were current"]
     fn buckets_ignore_samples_from_the_future() {
         let pts = bucket_at(&[s(500, 10.0, 0), s(5000, 90.0, 0)], 1000, 600, 60, 0);
         assert_eq!(pts, [(505.0, 10.0)]);
@@ -559,24 +561,51 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG history.rs:61,68: if the last saved line is dated in the future (clock was set back), nothing is saved until the clock catches up"]
     fn push_still_saves_after_the_clock_went_back() {
         let d = tmp("push-future");
         let p = d.join("history.csv");
         fs::write(&p, format!("{},1.0,1\n", now() + 7 * 86_400)).unwrap();
         let mut h = History::load_from(p.clone());
         h.push(2.0, 2);
-        assert_eq!(fs::read_to_string(&p).unwrap().lines().count(), 2);
+        // The future line is dropped on load, and the new reading is saved straight away.
+        let text = fs::read_to_string(&p).unwrap();
+        assert_eq!(text.lines().count(), 1, "{text:?}");
+        assert!(text.ends_with(",2.0,2\n"), "{text:?}");
         let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
-    #[ignore = "BUG history.rs:78: only the first sample is checked for age, so samples dated in the future are never dropped from memory or from the file"]
     fn load_drops_samples_from_the_future() {
         let d = tmp("load-future");
         let p = d.join("history.csv");
         fs::write(&p, format!("{},1.0,1\n", now() + 365 * 86_400)).unwrap();
         assert!(History::load_from(p).samples.is_empty());
         let _ = fs::remove_dir_all(&d);
+    }
+
+    // ------------------------------------------------------------ runs
+
+    #[test]
+    fn runs_split_where_nothing_was_recorded() {
+        // 5-minute window, 240 buckets: the limit is three saved samples (95 s).
+        let pts = [(0.0, 1.0), (30.0, 1.0), (60.0, 1.0), (400.0, 2.0), (430.0, 2.0)];
+        let r = runs(&pts, 300, 240);
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0].len(), 3);
+        assert_eq!(r[1].len(), 2);
+    }
+
+    #[test]
+    fn runs_keep_normal_spacing_together() {
+        let pts: Vec<(f64, f64)> = (0..50).map(|i| (i as f64 * 30.0, 1.0)).collect();
+        assert_eq!(runs(&pts, 3600, 240).len(), 1);
+        assert!(runs(&[], 300, 240).is_empty());
+        assert_eq!(runs(&[(5.0, 1.0)], 300, 240).len(), 1);
+    }
+
+    #[test]
+    fn a_long_window_allows_wider_buckets() {
+        // 24 hours in 240 buckets is 360 s a bucket; two points 600 s apart are neighbours.
+        assert_eq!(runs(&[(0.0, 1.0), (600.0, 1.0)], 86_400, 240).len(), 1);
     }
 }

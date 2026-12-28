@@ -26,7 +26,13 @@ pub struct Data<'a> {
 }
 
 fn pct(v: f32) -> String {
-    format!("{v:.0}%")
+    // Anything that rounds to zero is zero; a tiny negative must not print as "-0%".
+    format!("{:.0}%", if v.abs() < 0.5 { 0.0 } else { v })
+}
+
+/// CPU use for a process row. Before a second reading exists there is no figure to show.
+fn cpu_txt(d: &Data, v: f32) -> String {
+    if d.snap.cpu_known { pct(v) } else { "-".into() }
 }
 
 fn ports_txt(p: &[u16]) -> String {
@@ -42,12 +48,12 @@ fn hit(filter: &str, fields: &[&str]) -> bool {
 }
 
 fn btn(label: &str, kind: BtnKind, cb: impl Fn() + 'static) -> Btn {
-    Btn { label: label.into(), kind, icon: None, cb: Rc::new(cb) }
+    Btn { label: label.into(), kind, icon: None, tag: String::new(), cb: Rc::new(cb) }
 }
 
 /// An entry for a row's "more" menu.
 fn mi(label: &str, icon: &'static str, cb: impl Fn() + 'static) -> Btn {
-    Btn { label: label.into(), kind: BtnKind::Normal, icon: Some(icon), cb: Rc::new(cb) }
+    Btn { label: label.into(), kind: BtnKind::Normal, icon: Some(icon), tag: String::new(), cb: Rc::new(cb) }
 }
 
 /// The first port that is likely a web page, skipping databases and mail.
@@ -72,7 +78,16 @@ fn m_copy(ctx: &Rc<Ctx>, label: &str, text: &str) -> Btn {
 
 fn stop_btn(ctx: &Rc<Ctx>, name: &str, targets: Vec<Target>) -> Btn {
     let (ctx, name) = (ctx.clone(), name.to_string());
-    btn("Stop", BtnKind::Danger, move || actions::stop_targets(&ctx, &name, targets.clone()))
+    let tag: Vec<String> = targets
+        .iter()
+        .map(|t| match t {
+            Target::Pid(p) => p.to_string(),
+            Target::Container(id) => id.clone(),
+        })
+        .collect();
+    let mut b = btn("Stop", BtnKind::Danger, move || actions::stop_targets(&ctx, &name, targets.clone()));
+    b.tag = tag.join(" ");
+    b
 }
 
 fn is_suspect(age: u64, avg_cpu: f32) -> bool {
@@ -215,7 +230,7 @@ pub fn overview_rows(d: &Data) -> Vec<Row> {
             key: title.clone(),
             title: title.clone(),
             icon,
-            summary: format!("{} · {} CPU · {}", items.len(), pct(cpu), fmt_kb(mem)),
+            summary: format!("{} · {} CPU · {}", items.len(), cpu_txt(d, cpu), fmt_kb(mem)),
             buttons,
         });
         for e in items {
@@ -238,7 +253,7 @@ pub fn overview_rows(d: &Data) -> Vec<Row> {
                 key: e.key.clone(),
                 name: e.name.clone(),
                 sub: e.sub.clone(),
-                cols: vec![e.kind.into(), ports_txt(&e.ports), pct(e.cpu), if e.mem == 0 { "-".into() } else { fmt_kb(e.mem) }, if e.target.is_some() { fmt_dur(e.age) } else { "-".into() }],
+                cols: vec![e.kind.into(), ports_txt(&e.ports), cpu_txt(d, e.cpu), if e.mem == 0 { "-".into() } else { fmt_kb(e.mem) }, if e.target.is_some() { fmt_dur(e.age) } else { "-".into() }],
                 badge: e.suspect.then(|| ("idle".to_string(), "pill-idle")),
                 tip: e.tip.clone(),
                 buttons,
@@ -387,14 +402,14 @@ pub fn projects_rows(d: &Data) -> Vec<Row> {
                 let (ctx, title, path) = (d.ctx.clone(), format!("{} · {}", v.p.name, s.spec.label), projects::log_path(&v.p.name, &s.spec));
                 menu.push(mi("Show log", "text-x-generic-symbolic", move || actions::show_log(&ctx, &title, path.clone())));
             }
-            menu.push(m_copy(d.ctx, "Copy command", &format!("cd '{}' && {}", s.spec.dir.display(), projects::command_line(&s.spec))));
+            menu.push(m_copy(d.ctx, "Copy command", &format!("cd {} && {}", projects::sh_quote(&s.spec.dir.to_string_lossy()), projects::command_line(&s.spec))));
             menu.extend(buttons);
             let buttons = menu;
             rows.push(Row::Item {
                 key: format!("{}|{}|{kind}", v.p.name, s.spec.label),
                 name: s.spec.label.clone(),
                 sub: Some(projects::command_line(&s.spec)),
-                cols: vec![kind.into(), ports_txt(&s.ports), if running { pct(s.cpu) } else { "-".into() }, if running { fmt_kb(s.mem) } else { "-".into() }, if running { fmt_dur(s.age) } else { "-".into() }],
+                cols: vec![kind.into(), ports_txt(&s.ports), if running { cpu_txt(d, s.cpu) } else { "-".into() }, if running { fmt_kb(s.mem) } else { "-".into() }, if running { fmt_dur(s.age) } else { "-".into() }],
                 badge: Some(if running { ("Running".into(), "pill-ok") } else { ("Stopped".into(), "pill-off") }),
                 tip: short_path(&s.spec.dir),
                 buttons,
@@ -727,6 +742,15 @@ pub fn is_local(bind: &str) -> bool {
 /// The four summary numbers at the top of a page, as (value, caption).
 pub fn page_stats(d: &Data, page: &str) -> Vec<(String, String)> {
     let p = |a: String, b: &str| (a, b.to_string());
+    // Until the source has answered there is nothing to count, and "0" would be a claim.
+    let unknown = |why: &str| vec![p("-".into(), why); 4];
+    let waiting = matches!(page, "projects" | "containers" | "services") && !d.bg.ready;
+    if waiting {
+        return unknown("not read yet");
+    }
+    if page == "containers" && d.bg.docker.error.is_some() {
+        return unknown("Docker is not answering");
+    }
     match page {
         "projects" => {
             let total = d.bg.projects.len();
@@ -858,7 +882,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG pages.rs:29: negative zero prints as '-0%'. An empty f32 sum is -0.0 on Rust 1.83 and later; services already works around it at pages.rs:773"]
     fn percent_never_shows_minus_zero() {
         assert_eq!(pct(-0.0), "0%");
         assert_eq!(pct(Vec::<f32>::new().into_iter().sum()), "0%");

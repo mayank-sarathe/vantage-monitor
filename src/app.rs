@@ -67,7 +67,7 @@ const PAGES: [(&str, &str, &str); 7] = [
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
-    /// Under 940 px: sidebar slides over the page, fewer columns, cards in a 2×2 grid.
+    /// 1060 px and under: sidebar slides over the page, fewer columns, cards in a 2×2 grid.
     Narrow,
     Normal,
     /// From 1280 px: wider columns plus an extra Uptime column.
@@ -142,6 +142,9 @@ struct App {
 
 type Shared = Rc<RefCell<App>>;
 
+/// Set when `--screenshot` could not produce its file, so the process exits non-zero.
+static SHOT_FAILED: AtomicBool = AtomicBool::new(false);
+
 pub fn run() -> glib::ExitCode {
     glib::set_application_name("Vantage");
     glib::set_prgname(Some(APP_ID));
@@ -155,7 +158,11 @@ pub fn run() -> glib::ExitCode {
     let app = adw::Application::builder().application_id(APP_ID).flags(flags).build();
     app.connect_activate(build_ui);
     // Our own flags (--page, --screenshot) must not reach GTK's option parser.
-    app.run_with_args(&["vantage"])
+    let code = app.run_with_args(&["vantage"]);
+    if SHOT_FAILED.load(Ordering::Relaxed) {
+        return glib::ExitCode::FAILURE;
+    }
+    code
 }
 
 fn col(title: &'static str, width: i32) -> Col {
@@ -194,7 +201,6 @@ fn icon_main(cols: &[String]) -> &'static str {
     }
 }
 
-/// A metric card: small label, big value, and a slot underneath for a sparkline or caption.
 /// One summary card: a plain label, one large number, one line of detail.
 fn metric(title: &str, extra: &impl IsA<gtk::Widget>) -> (gtk::Box, gtk::Label) {
     let v = gtk::Label::builder().xalign(0.0).label("-").ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["vt-mvalue"]).build();
@@ -325,6 +331,12 @@ fn frame(children: &[&gtk::Widget]) -> (gtk::ScrolledWindow, gtk::Box) {
 }
 
 fn build_ui(app: &adw::Application) {
+    // Launching Vantage again activates the copy that is already running. Show its window;
+    // building a second one would double the sampling and the history writes.
+    if let Some(w) = app.active_window() {
+        w.present();
+        return;
+    }
     let opts = OPTS.get();
     let provider = gtk::CssProvider::new();
     compat::load_css(&provider, theme::CSS);
@@ -364,7 +376,7 @@ fn build_ui(app: &adw::Application) {
     let history = Rc::new(RefCell::new(History::load()));
     let (hist_page, redraw_history) = history::build(history.clone());
 
-    // Overview, laid out like the dashboards studied for reference: four equal KPI cards,
+    // Overview: four equal summary cards,
     // one large chart with a resource panel beside it, then a single table card.
     let sys = Rc::new(RefCell::new(sys::Sys::default()));
     let mut mini = Vec::new();
@@ -515,7 +527,7 @@ fn build_ui(app: &adw::Application) {
     let dash_items = vec![chart_card, res_card, top_card, table_card];
     place_dash(&dash, &dash_items, 1);
 
-    let stack = gtk::Stack::builder().hexpand(true).vexpand(true).hhomogeneous(false).css_classes(["vt-content"]).build();
+    let stack = gtk::Stack::builder().hexpand(true).vexpand(true).hhomogeneous(false).build();
     let mut contents = Vec::new();
     let (sw, content) = frame(&[
         page_head("Overview", "Everything running on this computer, at a glance.").upcast_ref(),
@@ -1042,18 +1054,28 @@ fn build_ui(app: &adw::Application) {
         });
     }
     if let Some(path) = opts.and_then(|o| o.shot.clone()) {
-        // The window may not have drawn its first frame yet, so retry a few times.
-        let win = window.clone();
+        // Wait for the first frame and for the background sources (Docker, services,
+        // projects) to answer once, so the picture never shows "not read yet" as a result.
+        let (win, sh) = (window.clone(), shared.clone());
         let tries = std::cell::Cell::new(0u32);
         glib::timeout_add_seconds_local(4, move || {
             tries.set(tries.get() + 1);
-            if capture(&win, &path) || tries.get() >= 8 {
-                if let Some(a) = win.application() {
-                    a.quit();
+            let last = tries.get() >= 8;
+            let ready = sh.try_borrow().map(|a| a.bg.lock().map(|g| g.ready).unwrap_or(true)).unwrap_or(false);
+            let outcome = if ready || last { capture(&win, &path) } else { None };
+            match outcome {
+                Some(true) => {}
+                Some(false) => SHOT_FAILED.store(true, Ordering::Relaxed),
+                None if last => {
+                    eprintln!("screenshot failed: the window was never drawn");
+                    SHOT_FAILED.store(true, Ordering::Relaxed);
                 }
-                return glib::ControlFlow::Break;
+                None => return glib::ControlFlow::Continue,
             }
-            glib::ControlFlow::Continue
+            if let Some(a) = win.application() {
+                a.quit();
+            }
+            glib::ControlFlow::Break
         });
     }
 }
@@ -1169,7 +1191,10 @@ fn refresh(shared: &Shared) {
         {
             let mut h = a.history.borrow_mut();
             h.mem_total_kb = snap.mem_total_kb;
-            h.push(snap.cpu_total, used);
+            // The first reading has no CPU figure yet; recording it would save a false 0%.
+            if snap.cpu_known {
+                h.push(snap.cpu_total, used);
+            }
         }
         let now = a.sys_sampler.sample();
         *a.sys.borrow_mut() = now;
@@ -1210,9 +1235,10 @@ fn render(shared: &Shared) {
         b.set_visible(n > 0);
         b.set_text(&n.to_string());
     }
-    a.w.cpu.set_text(&format!("{:.0}%", snap.cpu_total));
+    let cpu_text = if snap.cpu_known { format!("{:.0}%", snap.cpu_total) } else { "-".to_string() };
+    a.w.cpu.set_text(&cpu_text);
     a.w.meters[0].0.set_fraction((snap.cpu_total as f64 / 100.0).clamp(0.0, 1.0));
-    a.w.meters[0].1.set_text(&format!("{:.0}%", snap.cpu_total));
+    a.w.meters[0].1.set_text(&cpu_text);
     a.w.meters[1].0.set_fraction(if total > 0.0 { (used / total).clamp(0.0, 1.0) } else { 0.0 });
     a.w.meters[1].1.set_text(&format!("{used:.1} / {total:.1} GB"));
     a.w.mem.set_markup(&format!("{used:.1} <span size='60%' alpha='60%'>GB</span>"));
@@ -1230,7 +1256,7 @@ fn render(shared: &Shared) {
     let frac = |used: u64, total: u64| if total > 0 { (used as f64 / total as f64).clamp(0.0, 1.0) } else { 0.0 };
     let pair = |used: u64, total: u64| if total > 0 { format!("{} / {}", fmt_kb(used), fmt_kb(total)) } else { "none".to_string() };
     a.w.res[0].0.set_fraction((snap.cpu_total as f64 / 100.0).clamp(0.0, 1.0));
-    a.w.res[0].1.set_text(&format!("{:.0}%", snap.cpu_total));
+    a.w.res[0].1.set_text(&cpu_text);
     a.w.res[1].0.set_fraction(frac(sy.used_kb, sy.total_kb));
     a.w.res[1].1.set_text(&pair(sy.used_kb, sy.total_kb));
     a.w.res[2].0.set_fraction(frac(sy.swap_used_kb, sy.swap_total_kb));
@@ -1257,7 +1283,7 @@ fn render(shared: &Shared) {
             .into_iter()
             .map(|(n, (c, m, cpu))| if by_cpu { (n, c, cpu as f64, format!("{cpu:.1}%")) } else { (n, c, m as f64, fmt_kb(m)) })
             .collect();
-        list.sort_by(|x, y| y.2.partial_cmp(&x.2).unwrap_or(std::cmp::Ordering::Equal).then(x.0.cmp(y.0)));
+        list.sort_by(|x, y| y.2.total_cmp(&x.2).then(x.0.cmp(y.0)));
         let max = list.first().map_or(1.0, |x| x.2.max(1.0));
         for (i, (name, val, bar)) in a.w.top.iter().enumerate() {
             match list.get(i) {
@@ -1308,7 +1334,9 @@ fn render(shared: &Shared) {
 }
 
 /// Renders the window to a PNG, for checking the layout without a screenshot tool.
-fn capture(window: &adw::ApplicationWindow, path: &str) -> bool {
+/// Returns Some(true) when the file was written, Some(false) when writing it failed (no
+/// point retrying), and None when the window has not been drawn yet.
+fn capture(window: &adw::ApplicationWindow, path: &str) -> Option<bool> {
     let paintable = gtk::WidgetPaintable::new(Some(window));
     let (w, h) = (window.width() as f64, window.height() as f64);
     let snapshot = gtk::Snapshot::new();
@@ -1320,14 +1348,14 @@ fn capture(window: &adw::ApplicationWindow, path: &str) -> bool {
         return match texture.save_to_png(path) {
             Ok(()) => {
                 eprintln!("screenshot saved: {path}");
-                true
+                Some(true)
             }
             Err(e) => {
-                eprintln!("screenshot failed: {e}");
-                false
+                eprintln!("screenshot failed: {path}: {e}");
+                Some(false)
             }
         };
     }
     window.queue_draw();
-    false
+    None
 }

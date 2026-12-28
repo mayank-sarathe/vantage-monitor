@@ -45,7 +45,12 @@ fn resolve_root(over: Option<PathBuf>, home: &Path) -> PathBuf {
     if let Ok(saved) = fs::read_to_string(home.join(".config/vantage/projects_dir")) {
         let saved = saved.trim();
         if !saved.is_empty() {
-            return PathBuf::from(saved.replacen('~', &home.to_string_lossy(), 1));
+            // Only a leading "~" means the home folder; one inside a name is part of the name.
+            return match saved.strip_prefix("~/") {
+                Some(rest) => home.join(rest),
+                None if saved == "~" => home.to_path_buf(),
+                None => PathBuf::from(saved),
+            };
         }
     }
     // Otherwise the first common projects folder that exists.
@@ -106,9 +111,20 @@ fn scan(root: &Path, dir: &Path, project: &str, depth: usize, out: &mut Vec<Spec
     }
 }
 
+/// No real package.json comes near this; larger means it is not one.
+const MAX_PACKAGE_BYTES: u64 = 4 * 1024 * 1024;
+
 fn npm_script(dir: &Path) -> Option<String> {
-    let text = fs::read_to_string(dir.join("package.json")).ok()?;
-    let v: Value = serde_json::from_str(&text).ok()?;
+    let file = dir.join("package.json");
+    // Only a regular file of a sane size: a pipe would block the sampler for ever and a
+    // link to an endless device would exhaust memory.
+    let meta = fs::metadata(&file).ok()?;
+    if !meta.is_file() || meta.len() > MAX_PACKAGE_BYTES {
+        return None;
+    }
+    let text = fs::read_to_string(&file).ok()?;
+    // Editors on Windows often put a byte-order mark first; JSON parsers reject it.
+    let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
     ["dev", "start", "start:dev"]
         .iter()
         .find(|s| v["scripts"][**s].is_string())
@@ -122,7 +138,7 @@ pub fn command_line(spec: &Spec) -> String {
     }
 }
 
-fn sh_quote(s: &str) -> String {
+pub fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
@@ -239,7 +255,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG projects.rs:43: replaces the first '~' anywhere in the saved path, not only a leading '~/'"]
     fn root_tilde_inside_a_path_is_left_alone() {
         let home = tmp("root-tilde");
         put(&home.join(".config/vantage/projects_dir"), "/data/backup~old/code\n");
@@ -310,7 +325,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "BUG projects.rs:102: a package.json that starts with a byte-order mark (common after editing on Windows) is not read, so the project has no Run button"]
     fn package_file_with_byte_order_mark() {
         let d = tmp("bom");
         put(&d.join("package.json"), "\u{feff}{\"scripts\":{\"dev\":\"vite\"}}");
